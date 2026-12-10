@@ -39,7 +39,7 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 ### Local development with Azure Functions
 
-The app uses Azure Functions (`api/`) for image handling. During local development, Vite proxies `/api/*` to the Azure Functions runtime on port 7071. Start both in separate terminals:
+The app uses Azure Functions (`api/`) for image handling. During local development, Vite proxies `/api/*` to the Azure Functions runtime on port 7071. The API needs the .NET 10 SDK and Azure Functions Core Tools v4. Start both in separate terminals:
 
 ```bash
 # Terminal 1: Azure Functions
