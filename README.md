@@ -33,7 +33,7 @@ Storage Manager is a modern, responsive Single Page Application (SPA) for managi
 - Supabase (Postgres, Auth, Storage policies)
 
 **Tooling & Dev Experience**
-- Node.js ≥ 22.12
+- Node.js ≥ 22.13
 - TypeScript project refs (`tsconfig.app.json`, `tsconfig.node.json`)
 - ESLint 9 + `typescript-eslint` + React Hooks/Refresh plugins
 - Vitest + React Testing Library + User Event (unit/integration)
