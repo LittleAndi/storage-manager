@@ -4,6 +4,8 @@ updates:
   # Major version bumps are deliberately left ungrouped - each gets its
   # own PR, since those are the ones that tend to need real scrutiny
   # (breaking config changes, license changes, etc.), not a blanket merge.
+  # Exception: vitest and @vitest/* are grouped across majors, since they
+  # must move together.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:

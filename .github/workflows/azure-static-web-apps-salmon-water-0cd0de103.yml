@@ -23,7 +23,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "24" # match the Node version the deploy build (Oryx) uses
+          node-version: "24" # same major as the deploy build (Oryx, Node 24.13.0); not a minor range, see #83
       - name: Install dependencies
         run: npm ci
       - name: Lint
@@ -35,7 +35,11 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - name: Build API
-        run: dotnet build api
+        # Locked mode fails when api/packages.lock.json is stale. The output is
+        # removed afterwards so the deploy step builds api/ from a clean tree.
+        run: |
+          dotnet build api -p:RestoreLockedMode=true
+          rm -rf api/bin api/obj
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
