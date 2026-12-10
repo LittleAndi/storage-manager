@@ -41,6 +41,7 @@ Thumbs.db
 
 # Test coverage
 coverage/
+.vitest/
 
 # Misc
 *.suo

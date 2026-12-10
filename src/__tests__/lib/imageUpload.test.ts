@@ -10,17 +10,17 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Simple mock for global fetch
-const originalFetch = global.fetch;
+const originalFetch = globalThis.fetch;
 
 function mockFetch(
     impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
 ) {
-    (global as unknown as { fetch: typeof fetch }).fetch = impl;
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = impl;
 }
 
 describe("imageUpload helper", () => {
     afterEach(() => {
-        global.fetch = originalFetch;
+        globalThis.fetch = originalFetch;
         vi.resetAllMocks();
     });
 
@@ -79,7 +79,7 @@ describe("imageUpload helper", () => {
 
     it("confirmImage returns false if missing metadata", async () => {
         // No fetch should fire
-        const spy = vi.spyOn(global, "fetch");
+        const spy = vi.spyOn(globalThis, "fetch");
         const ok = await confirmImage("imgNoMeta", {});
         expect(ok).toBe(false);
         expect(spy).not.toHaveBeenCalled();
