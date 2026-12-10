@@ -157,14 +157,14 @@ Potential orphans:
 
 ## DB Migrations
 
-Migrations live in `db/migrations/`. Run them against the remote database using the Supabase CLI:
+Migrations live in `db/migrations/`. Run them against the remote database using the Supabase CLI (3.x, installed as a dev dependency). Since 3.x, `db query` and `gen types` target the local stack unless you pass `--remote`, and the CLI asks for confirmation before it changes a hosted project.
 
 ```powershell
 # One-time: link this project to your Supabase remote
 npx supabase link --project-ref <your-project-ref>
 
-# Apply a migration file to the remote database
-npx supabase db query --linked --file db/migrations/<migration-file>.sql
+# Apply a migration file to the linked remote database
+npx supabase db query --remote --file db/migrations/<migration-file>.sql
 ```
 
 Always apply the migration **before** deploying new frontend/API code that depends on the schema change.
@@ -173,7 +173,7 @@ Always apply the migration **before** deploying new frontend/API code that depen
 
 ```powershell
 npx supabase login
-npx supabase gen types typescript --project-id "$PROJECT_REF" --schema public > .\src\types\database.types.ts
+npx supabase gen types typescript --remote="$PROJECT_REF" --schema public > .\src\types\database.types.ts
 ```
 
 ## Environment Variables (Supabase Connection)
@@ -269,4 +269,3 @@ npm test
 - Expiring URL refresh (currently relies on session cache lifespan)
 - Drag & drop multi-image support
 - Progressive image preview (blur-up)
-
