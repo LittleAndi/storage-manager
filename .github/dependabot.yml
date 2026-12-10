@@ -4,11 +4,27 @@ updates:
   # Major version bumps are deliberately left ungrouped - each gets its
   # own PR, since those are the ones that tend to need real scrutiny
   # (breaking config changes, license changes, etc.), not a blanket merge.
+  # Exception: vitest and @vitest/* are grouped across majors, since they
+  # must move together.
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet.
+      - dependency-name: "typescript"
+        versions: [">=7"]
     groups:
+      # vitest and its @vitest/* packages must move together, majors included.
+      # Listed before npm-minor-patch so these packages land in this group.
+      vitest:
+        patterns:
+          - "vitest"
+          - "@vitest/*"
+        update-types:
+          - "major"
+          - "minor"
+          - "patch"
       npm-minor-patch:
         update-types:
           - "minor"
