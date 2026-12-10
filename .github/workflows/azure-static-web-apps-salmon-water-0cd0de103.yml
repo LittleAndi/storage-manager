@@ -33,7 +33,7 @@ jobs:
       - name: Set up .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
       - name: Build API
         # Locked mode fails when api/packages.lock.json is stale. The output is
         # removed afterwards so the deploy step builds api/ from a clean tree.
