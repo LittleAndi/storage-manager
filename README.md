@@ -163,7 +163,8 @@ Migrations live in `db/migrations/`. Run them against the remote database using 
 # One-time: link this project to your Supabase remote
 npx supabase link --project-ref <your-project-ref>
 
-# Apply a migration file to the linked remote database
+# Apply a migration file to the linked remote database.
+# The CLI asks for confirmation; in scripts pass --yes or export SUPABASE_YES in the shell (a value in .env is ignored).
 npx supabase db query --remote --file db/migrations/<migration-file>.sql
 ```
 
@@ -173,7 +174,8 @@ Always apply the migration **before** deploying new frontend/API code that depen
 
 ```powershell
 npx supabase login
-npx supabase gen types typescript --remote=<your-project-ref> --schema public | Out-File -Encoding utf8 .\src\types\database.types.ts
+# PowerShell 7.4+: it writes the redirected output as UTF-8 without a BOM (Windows PowerShell 5.1 writes UTF-16)
+npx supabase gen types typescript --remote=<your-project-ref> --schema public > .\src\types\database.types.ts
 ```
 
 ## Environment Variables (Supabase Connection)
