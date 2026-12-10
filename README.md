@@ -29,7 +29,7 @@ Storage Manager is a modern, responsive Single Page Application (SPA) for managi
 **Backend / API**
 - Azure Functions (.NET 8 isolated worker)
   - Azure.Storage.Blobs (image storage)
-  - SixLabors.ImageSharp (image processing)
+  - NetVips (libvips) (image processing)
 - Supabase (Postgres, Auth, Storage policies)
 
 **Tooling & Dev Experience**
