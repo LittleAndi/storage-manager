@@ -173,7 +173,7 @@ Always apply the migration **before** deploying new frontend/API code that depen
 
 ```powershell
 npx supabase login
-npx supabase gen types typescript --remote="$PROJECT_REF" --schema public > .\src\types\database.types.ts
+npx supabase gen types typescript --remote=<your-project-ref> --schema public | Out-File -Encoding utf8 .\src\types\database.types.ts
 ```
 
 ## Environment Variables (Supabase Connection)
