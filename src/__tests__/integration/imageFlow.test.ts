@@ -26,8 +26,8 @@ let failUpload = false;
 let failConfirm = false;
 // deterministic mapping handled inline (ids other than 'missing' map to https://cdn/<id>.jpg)
 
-// @ts-expect-error override global
-global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+// @ts-expect-error override global fetch
+globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     // We need to check for /api/images/urls first, otherwise 'urls' will be interpreted as a imageId
     if (url === "/api/images/urls" && init?.method === "POST") {
