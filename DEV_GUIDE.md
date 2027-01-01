@@ -55,7 +55,7 @@ Alternatively, use the [Azure Static Web Apps CLI](https://azure.github.io/stati
 swa start
 ```
 
-The API needs `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `api/local.settings.json`, see "API settings" in the README.
+The API needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `api/local.settings.json`, see "API settings" in the README.
 
 Without the Functions runtime running, image uploads and image URL resolution will fail silently and cards will show placeholder icons.
 

@@ -11,7 +11,7 @@ public enum TokenCheck
     Invalid,
     // Supabase could not answer, so nothing is known about the token
     Unavailable,
-    // SUPABASE_URL or SUPABASE_ANON_KEY is missing
+    // VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY is missing
     NotConfigured
 }
 
@@ -28,11 +28,12 @@ public class SupabaseTokenValidator(HttpClient http, IMemoryCache cache, ILogger
 
     public async Task<TokenCheck> CheckAsync(string token, CancellationToken cancellationToken)
     {
-        string? supabaseUrl = Environment.GetEnvironmentVariable("SUPABASE_URL");
-        string? anonKey = Environment.GetEnvironmentVariable("SUPABASE_ANON_KEY");
+        // Same names as the web app's build variables, so each value has one name everywhere
+        string? supabaseUrl = Environment.GetEnvironmentVariable("VITE_SUPABASE_URL");
+        string? anonKey = Environment.GetEnvironmentVariable("VITE_SUPABASE_ANON_KEY");
         if (string.IsNullOrWhiteSpace(supabaseUrl) || string.IsNullOrWhiteSpace(anonKey))
         {
-            log.LogError("SUPABASE_URL or SUPABASE_ANON_KEY not configured");
+            log.LogError("VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY not configured");
             return TokenCheck.NotConfigured;
         }
 

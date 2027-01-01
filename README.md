@@ -213,8 +213,8 @@ The API in `api/` needs these settings. In Azure, add them under **Settings > En
 | Name | Value |
 |------|-------|
 | `StorageAccountConnectionString` | Connection string for the storage account |
-| `SUPABASE_URL` | Same value as `VITE_SUPABASE_URL` |
-| `SUPABASE_ANON_KEY` | Same value as `VITE_SUPABASE_ANON_KEY` |
+| `VITE_SUPABASE_URL` | Supabase project URL, the same as the web app is built with |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon key, the same as the web app is built with |
 
 Add them **before** deploying an API version that needs them. Without the two Supabase settings every image request is refused.
 
@@ -242,8 +242,8 @@ Prerequisites / Notes:
       "AzureWebJobsStorage": "UseDevelopmentStorage=true",
       "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
       "StorageAccountConnectionString": "<your-connection-string>",
-      "SUPABASE_URL": "<your-supabase-url>",
-      "SUPABASE_ANON_KEY": "<your-supabase-anon-key>",
+      "VITE_SUPABASE_URL": "<your-supabase-url>",
+      "VITE_SUPABASE_ANON_KEY": "<your-supabase-anon-key>",
       "BLOB_CONTAINER_NAME": "images",
       "BLOB_CUSTOM_HOST": "storagemanagerstatic.local.test" 
     }
