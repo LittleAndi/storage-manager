@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { supabaseBackend as backend } from "@/backend/supabase";
+import { backend } from "@/backend/supabase";
 import type { Box, Space } from "@/types/entities";
 
 type Answer = { data?: unknown; error?: { message: string; code?: string } | null };

@@ -23,6 +23,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
+      "@/backend/selected": ["./src/backend/supabase"],
       "@/*": ["./src/*"]
     }
   },

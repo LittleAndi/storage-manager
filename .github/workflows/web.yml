@@ -1,0 +1,75 @@
+name: Home lab web app
+
+# Builds the web app for the API in server/ and tests the two together in a browser.
+# The live app is built and deployed by the Azure workflow.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "src/**"
+      - "public/**"
+      - "server/**"
+      - "e2e/**"
+      - "index.html"
+      - "package*.json"
+      - "tsconfig*.json"
+      - "vite.config.ts"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-owner
+          POSTGRES_DB: storage_manager
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            e2e/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - run: npm ci
+      - name: Build the web app
+        run: npm run build
+        env:
+          VITE_BACKEND: homelab
+          VITE_SUPABASE_URL: https://supabase.invalid
+      - name: Check that nothing of Supabase is in it
+        run: "! grep -ril supabase dist"
+      - name: Build the API
+        working-directory: server
+        run: |
+          dotnet restore --locked-mode
+          dotnet build --no-restore -c Release
+      - run: npm ci
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: npm test
+        working-directory: e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 7

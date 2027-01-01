@@ -18,6 +18,7 @@ const BoxDetail: React.FC = () => {
   const navigate = useNavigate();
   const spaces = useSpacesStore((state) => state.spaces);
   const fetchSpaces = useSpacesStore((state) => state.fetchSpaces);
+  const fetchSpaceMembers = useSpacesStore((state) => state.fetchSpaceMembers);
   const fetchBoxes = useBoxesStore((state) => state.fetchBoxes);
   const box = useBoxesStore((state) => state.boxes.find((b) => b.id === boxId));
   const removeBox = useBoxesStore((state) => state.removeBox);
@@ -29,12 +30,18 @@ const BoxDetail: React.FC = () => {
   });
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
+  // Not on the list itself, which is a new one after each fetch. Someone without any spaces
+  // would fetch it over and over.
+  const hasSpaces = spaces.length > 0;
   React.useEffect(() => {
-    if (!spaces || spaces.length === 0) {
-      fetchSpaces();
-    }
+    if (!hasSpaces) fetchSpaces();
     if (spaceId) fetchBoxes(spaceId);
-  }, [spaces, spaceId, fetchSpaces, fetchBoxes]);
+  }, [hasSpaces, spaceId, fetchSpaces, fetchBoxes]);
+
+  // Says whether the user can edit
+  React.useEffect(() => {
+    if (spaceId) fetchSpaceMembers(spaceId);
+  }, [spaceId, fetchSpaceMembers]);
 
   if (!box) {
     return (

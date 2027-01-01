@@ -7,12 +7,9 @@ interface SpacesState {
   spaces: Space[];
   loading: boolean;
   error: string | null;
-  /** map of spaceId -> resolved signed image URL */
-  imageUrls: Record<string, string>;
   membershipRoles: Record<string, string>;
   membershipCounts: Record<string, number>;
   fetchSpaces: () => Promise<void>;
-  setSpaceImageUrl: (spaceId: string, url: string) => void;
   addSpace: (space: NewSpace) => Promise<string | null>;
   updateSpace: (space: Space) => void;
   removeSpace: (id: string) => void;
@@ -27,7 +24,6 @@ export const useSpacesStore = create<SpacesState>((set, get) => ({
   spaces: [],
   loading: false,
   error: null,
-  imageUrls: {},
   membershipRoles: {},
   membershipCounts: {},
   membersBySpace: {},
@@ -45,18 +41,11 @@ export const useSpacesStore = create<SpacesState>((set, get) => ({
         if (role) membershipRoles[space.id] = role;
       }
 
-      // Rehydrate any persisted imageUrls
-      const savedImageUrlsRaw = localStorage.getItem("spaceImageUrls");
-      const savedImageUrls: Record<string, string> = savedImageUrlsRaw
-        ? JSON.parse(savedImageUrlsRaw)
-        : {};
-
       set({
         spaces,
         membershipRoles,
         membershipCounts,
         loading: false,
-        imageUrls: savedImageUrls,
       });
       localStorage.setItem("spaces", JSON.stringify(spaces));
     } catch (e: unknown) {
@@ -81,20 +70,6 @@ export const useSpacesStore = create<SpacesState>((set, get) => ({
     localStorage.setItem("spaces", JSON.stringify(updated));
     return newSpace.id;
   },
-  setSpaceImageUrl: (spaceId: string, url: string) => {
-    // update in-memory map and persist
-    set((state) => {
-      const imageUrls = { ...(state.imageUrls || {}), [spaceId]: url };
-      const spaces = state.spaces.map((s) => s.id === spaceId ? { ...s } : s);
-      try {
-        localStorage.setItem("spaceImageUrls", JSON.stringify(imageUrls));
-        localStorage.setItem("spaces", JSON.stringify(spaces));
-      } catch {
-        // ignore storage errors
-      }
-      return { imageUrls, spaces } as Partial<SpacesState>;
-    });
-  },
   updateSpace: (space) =>
     set({
       spaces: get().spaces.map((s) =>
@@ -116,19 +91,15 @@ export const useSpacesStore = create<SpacesState>((set, get) => ({
 
     const updated = get().spaces.filter((s) => s.id !== id);
     set((state) => {
-      const { membershipCounts, membershipRoles, membersBySpace, imageUrls } =
-        state;
+      const { membershipCounts, membershipRoles, membersBySpace } = state;
       const newMembershipCounts = { ...membershipCounts };
       const newMembershipRoles = { ...membershipRoles };
       const newMembersBySpace = { ...membersBySpace };
-      const newImageUrls = { ...imageUrls };
       delete newMembershipCounts[id];
       delete newMembershipRoles[id];
       delete newMembersBySpace[id];
-      delete newImageUrls[id];
       try {
         localStorage.setItem("spaces", JSON.stringify(updated));
-        localStorage.setItem("spaceImageUrls", JSON.stringify(newImageUrls));
       } catch {
         // ignore storage failures
       }
@@ -137,7 +108,6 @@ export const useSpacesStore = create<SpacesState>((set, get) => ({
         membershipCounts: newMembershipCounts,
         membershipRoles: newMembershipRoles,
         membersBySpace: newMembersBySpace,
-        imageUrls: newImageUrls,
       } as Partial<SpacesState>;
     });
     // NOTE: If boxes are not cascading in DB, you may need a backend function to cascade delete boxes & their images.
