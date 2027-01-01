@@ -1,3 +1,5 @@
+import { supabase } from "@/supabaseClient";
+
 /**
  * Shared image upload & confirm helper for spaces and boxes.
  *
@@ -8,6 +10,8 @@
  *      -> { message: string }
  *  POST /api/images/urls (json: string[])
  *      -> { [image_id: string]: { key: string, value: string } }
+ *
+ * Every call needs a signed-in user, see authHeaders().
  */
 
 export interface UploadResult {
@@ -23,6 +27,19 @@ export interface ConfirmOptions {
 }
 
 export class ImageUploadError extends Error {}
+
+/**
+ * The signed-in user's Supabase access token, which the API checks on every call.
+ * getSession() refreshes the token first if it has expired.
+ *
+ * It is not sent as Authorization, because Azure Static Web Apps replaces that
+ * header before the request reaches the API.
+ */
+async function authHeaders(): Promise<Record<string, string>> {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    return token ? { "X-Access-Token": token } : {};
+}
 
 async function http<T>(url: string, init: RequestInit): Promise<T> {
     const res = await fetch(url, init);
@@ -51,6 +68,7 @@ export async function uploadImage(
         `/api/images/${imageId}`,
         {
             method: "POST",
+            headers: await authHeaders(),
             body: form,
         },
     );
@@ -66,7 +84,10 @@ export async function confirmImage(
     // Backend expects only metadata key/value; imageId is in the route
     const res = await fetch(`/api/images/${imageId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            ...(await authHeaders()),
+        },
         body: JSON.stringify({
             metadata_key: options.metadataKey,
             metadata_value: options.metadataValue,
@@ -94,11 +115,16 @@ export async function confirmImages(
 export async function deleteImages(imageIds: string[]): Promise<void> {
     const uniqueIds = Array.from(new Set(imageIds.filter((id) => !!id)));
     await Promise.all(
-        uniqueIds.map((imageId) =>
-            fetch(`/api/images/${encodeURIComponent(imageId)}`, {
-                method: "DELETE",
-            }).catch(() => undefined)
-        ),
+        uniqueIds.map(async (imageId) => {
+            try {
+                await fetch(`/api/images/${encodeURIComponent(imageId)}`, {
+                    method: "DELETE",
+                    headers: await authHeaders(),
+                });
+            } catch {
+                // best effort
+            }
+        }),
     );
 }
 
@@ -125,7 +151,10 @@ export async function getImageUrls(
         "/api/images/urls",
         {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+                "Content-Type": "application/json",
+                ...(await authHeaders()),
+            },
             body: JSON.stringify(imageIds),
         },
     );

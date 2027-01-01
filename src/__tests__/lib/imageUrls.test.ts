@@ -2,6 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prefetchImageUrls, resolveImageUrl } from "@/lib/imageUrls";
 import * as imageUpload from "@/lib/imageUpload";
 
+vi.mock("@/supabaseClient", () => ({
+    supabase: {
+        auth: { getSession: async () => ({ data: { session: null } }) },
+    },
+}));
+
 // Helper to access internal cache indirectly by calling resolve and reading getCachedImageUrl
 
 describe("imageUrls caching + resolution", () => {

@@ -92,6 +92,16 @@ The application uses a unified `image_id` (UUID) for both Spaces and Boxes. Each
 | POST   | `/api/images/urls`       | Batch resolve signed URLs for ids            | Returns map of id -> `{ key, value }` (one blob's latest seen key/value) |
 | DELETE | `/api/images/{imageId}`  | Delete all blobs under image prefix          | Used when a box/space is deleted |
 
+Every endpoint requires a signed-in user. The app sends the user's Supabase access token in the `X-Access-Token` header, and the API asks Supabase whether it is valid (`api/RequireSignInMiddleware.cs`). Accepted tokens are remembered for up to 5 minutes. `Authorization` is not used, because Azure Static Web Apps replaces that header before the request reaches the API.
+
+| Response | Meaning |
+|----------|---------|
+| 401 | Missing or invalid token |
+| 503 | Supabase could not be reached to check the token |
+| 500 `server misconfiguration` | A required API setting is missing, see [API settings](#api-settings) |
+
+The check covers who is signed in, not which space an image belongs to.
+
 ### Lifecycle
 
 1. UI generates/chooses an `imageId` (UUID) and uploads file via `uploadImage()`.
@@ -139,7 +149,7 @@ Potential orphans:
 - Cleanup for images whose `image_id` is no longer referenced in DB.
 - Optional migration from metadata to Blob Index Tags for native lifecycle policies.
 - Image replacement workflow (delete prior image after successful new confirm).
-- AuthN/AuthZ on image endpoints (currently `Anonymous` for prototype convenience).
+- Per-space authorization on image endpoints (today any signed-in user who knows an image id can use it).
 
 ### Error Handling
 
@@ -196,6 +206,18 @@ You can find these values in your Supabase dashboard:
 
 These variables are required for the app to connect to Supabase for authentication and data access. Never commit your real `.env` file to a public repository.
 
+### API settings
+
+The API in `api/` needs these settings. In Azure, add them under **Settings > Environment variables** on the Static Web App. Locally, put them in `api/local.settings.json` under `Values`.
+
+| Name | Value |
+|------|-------|
+| `StorageAccountConnectionString` | Connection string for the storage account |
+| `VITE_SUPABASE_URL` | Supabase project URL, the same as the web app is built with |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon key, the same as the web app is built with |
+
+Add them **before** deploying an API version that needs them. Without the two Supabase settings every image request is refused.
+
 ### Additional Environment Variables (Image Host Override)
 
 The Azure Function `GetImageUrls` supports an optional environment variable to rewrite the host portion of generated SAS URLs (useful for serving images through a custom domain / CDN while still leveraging signed query parameters):
@@ -220,6 +242,8 @@ Prerequisites / Notes:
       "AzureWebJobsStorage": "UseDevelopmentStorage=true",
       "FUNCTIONS_WORKER_RUNTIME": "dotnet-isolated",
       "StorageAccountConnectionString": "<your-connection-string>",
+      "VITE_SUPABASE_URL": "<your-supabase-url>",
+      "VITE_SUPABASE_ANON_KEY": "<your-supabase-anon-key>",
       "BLOB_CONTAINER_NAME": "images",
       "BLOB_CUSTOM_HOST": "storagemanagerstatic.local.test" 
     }
