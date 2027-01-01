@@ -7,7 +7,12 @@ import {
     uploadAndMaybeConfirm,
     uploadImage,
 } from "@/lib/imageUpload";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The API helpers read the signed-in user's token from the Supabase client
+const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+vi.mock("@/supabaseClient", () => ({ supabase: { auth: { getSession } } }));
+const signedIn = { data: { session: { access_token: "user-token" } } };
 
 // Simple mock for global fetch
 const originalFetch = globalThis.fetch;
@@ -19,6 +24,10 @@ function mockFetch(
 }
 
 describe("imageUpload helper", () => {
+    beforeEach(() => {
+        getSession.mockResolvedValue(signedIn);
+    });
+
     afterEach(() => {
         globalThis.fetch = originalFetch;
         vi.resetAllMocks();
@@ -195,5 +204,39 @@ describe("imageUpload helper", () => {
         ).resolves.toBeUndefined();
         expect(deleted.filter((d) => d === "del-a").length).toBe(1);
         expect(deleted.filter((d) => d === "del-b").length).toBe(1);
+    });
+
+    async function callEveryEndpoint() {
+        const sent: { method?: string; headers: Headers }[] = [];
+        mockFetch(async (_input, init) => {
+            sent.push({ method: init?.method, headers: new Headers(init?.headers) });
+            return new Response(JSON.stringify({ image_id: "img" }), { status: 200 });
+        });
+        await uploadImage(new File(["abc"], "a.png"), "img");
+        await confirmImage("img", { metadataKey: "box_id", metadataValue: "b" });
+        await getImageUrls(["img"]);
+        await deleteImages(["img"]);
+        expect(sent.map((s) => s.method)).toEqual(["POST", "PUT", "POST", "DELETE"]);
+        return sent;
+    }
+
+    it("sends the user's token on every call, not as Authorization", async () => {
+        for (const { headers } of await callEveryEndpoint()) {
+            expect(headers.get("X-Access-Token")).toBe("user-token");
+            // Azure Static Web Apps would replace it
+            expect(headers.has("Authorization")).toBe(false);
+        }
+    });
+
+    it("leaves the multipart content type of an upload to the browser", async () => {
+        const [upload] = await callEveryEndpoint();
+        expect(upload.headers.has("Content-Type")).toBe(false);
+    });
+
+    it("sends no token when nobody is signed in", async () => {
+        getSession.mockResolvedValue({ data: { session: null } });
+        for (const { headers } of await callEveryEndpoint()) {
+            expect(headers.has("X-Access-Token")).toBe(false);
+        }
     });
 });
