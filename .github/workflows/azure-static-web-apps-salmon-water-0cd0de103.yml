@@ -40,6 +40,9 @@ jobs:
         run: |
           dotnet build api -p:RestoreLockedMode=true
           rm -rf api/bin api/obj
+      - name: Leave the home lab API out of the deploy
+        # Azure detects what to build from the files it gets, and server/ is not for Azure
+        run: rm -rf server
       - name: Build And Deploy
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1

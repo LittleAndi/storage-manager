@@ -59,6 +59,8 @@ The API needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `api/local.set
 
 Without the Functions runtime running, image uploads and image URL resolution will fail silently and cards will show placeholder icons.
 
+The API for the home lab version lives in `server/` and is started on its own, see [server/README.md](server/README.md). The live app does not use it yet.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
