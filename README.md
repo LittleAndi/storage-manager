@@ -33,9 +33,9 @@ Storage Manager is a modern, responsive Single Page Application (SPA) for managi
 - Supabase (Postgres, Auth, Storage policies)
 
 **Tooling & Dev Experience**
-- Node.js ^22.13, ^24 or ≥ 26 (the versions vitest 5 supports)
+- Node.js ^22.22.2, ^24 or ≥ 26 (jsdom 31 asks for 24.15 or later on Node 24)
 - TypeScript project refs (`tsconfig.app.json`, `tsconfig.node.json`)
-- ESLint 9 + `typescript-eslint` + React Hooks/Refresh plugins
+- ESLint 10 + `typescript-eslint` + React Hooks/Refresh plugins
 - Vitest + React Testing Library + User Event (unit/integration)
 - Playwright (E2E, optional)
 - Supabase CLI (type generation)
