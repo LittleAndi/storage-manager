@@ -1,0 +1,22 @@
+# The files in k8s/ as the test cluster runs them: with its own kind of volumes, the images that
+# were just built, and no tunnel.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: storage-manager
+resources:
+  - ../k8s
+images:
+  - name: ghcr.io/littleandi/storage-manager-api
+    newName: storage-manager-api
+    newTag: test
+  - name: ghcr.io/littleandi/storage-manager-web
+    newName: storage-manager-web
+    newTag: test
+patches:
+  - target: { kind: PersistentVolumeClaim }
+    patch: |
+      - { op: replace, path: /spec/storageClassName, value: standard }
+      - { op: replace, path: /spec/accessModes, value: [ReadWriteOnce] }
+  - target: { kind: Deployment, name: cloudflared }
+    patch: |
+      - { op: replace, path: /spec/replicas, value: 0 }

@@ -1,0 +1,20 @@
+# Applied by Flux in the home lab cluster. The workflow images.yml sets the tags to sha-<commit>
+# before it publishes these files. This repo is public: addresses, client ids and passwords come
+# from Secrets that are created by hand, see deploy/README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - volumes.yaml
+  - postgres.yaml
+  - app.yaml
+  - backup.yaml
+  - cloudflared.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: backup-script
+    files: [backup.sh]
+images:
+  - name: ghcr.io/littleandi/storage-manager-api
+    newTag: main
+  - name: ghcr.io/littleandi/storage-manager-web
+    newTag: main
