@@ -266,6 +266,23 @@ begin
   return case when found then 'linked' else 'other_account' end;
 end $$;
 
+-- Deletes the signed-in user and everything only they own. Refused while they own a space that
+-- others can see: it has to be handed over or deleted first.
+create function app.delete_account() returns boolean
+language plpgsql security definer set search_path = pg_catalog, public
+as $$
+begin
+  if app.user_id() is null then raise exception 'no user' using errcode = '42501'; end if;
+  perform 1 from spaces where owner_id = app.user_id() for update;
+  if exists (select 1 from spaces s join space_members m on m.space_id = s.id where s.owner_id = app.user_id()) then
+    return false;
+  end if;
+  delete from images where uploaded_by = app.user_id() and space_id is null and box_id is null;
+  delete from spaces where owner_id = app.user_id();
+  delete from users where id = app.user_id();
+  return true;
+end $$;
+
 -- The owner and members of a space, for anyone who can see the space
 create function app.space_people(p_space uuid)
 returns table (user_id uuid, display_name text, avatar_url text, role text)

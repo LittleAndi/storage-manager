@@ -1,5 +1,12 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Facebook;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using StorageManager.Api.Data;
@@ -47,6 +54,50 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("App:PublicUrl", PublicUrl);
         builder.UseSetting("App:KeysPath", Path.Combine(FilesPath, "keys"));
         builder.UseSetting("App:ImagesPath", Path.Combine(FilesPath, "images"));
+        builder.UseSetting("Auth:Google:ClientId", "google-client");
+        builder.UseSetting("Auth:Google:ClientSecret", "google-secret");
+        builder.UseSetting("Auth:Facebook:AppId", "facebook-app");
+        builder.UseSetting("Auth:Facebook:AppSecret", "facebook-secret");
+        builder.ConfigureServices(services =>
+        {
+            services.Configure<GoogleOptions>("google", o => o.BackchannelHttpHandler = new FakeProviders());
+            services.Configure<FacebookOptions>("facebook", o => o.BackchannelHttpHandler = new FakeProviders());
+        });
+    }
+
+    /// <summary>A browser where the account has signed in through the real sign-in flow.</summary>
+    public async Task<HttpClient> SignIn(Account account)
+    {
+        var browser = Browser();
+        var response = await Return(browser, account, await Start(browser, account.Provider));
+        Assert.Equal("/", response.Headers.Location?.ToString());
+        return browser;
+    }
+
+    /// <summary>A new person with a Google account.</summary>
+    public async Task<(HttpClient Browser, Guid Id, string Email)> NewUser(string name = "Someone")
+    {
+        string email = $"{Guid.NewGuid():N}@example.test";
+        var browser = await SignIn(new Account("google", Guid.NewGuid().ToString("N"), email, name));
+        var me = await browser.GetFromJsonAsync<JsonElement>("/api/me");
+        return (browser, me.GetProperty("id").GetGuid(), email);
+    }
+
+    /// <summary>Goes to the sign-in and returns the provider's address that the API answers with.</summary>
+    public static async Task<Uri> Start(HttpClient browser, string provider, string? returnUrl = null)
+    {
+        var response = await browser.GetAsync(
+            $"/api/auth/{provider}" + (returnUrl is null ? "" : $"?returnUrl={Uri.EscapeDataString(returnUrl)}"));
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        return response.Headers.Location!;
+    }
+
+    /// <summary>What the provider does when the person has signed in there: sends them back with a code.</summary>
+    public static Task<HttpResponseMessage> Return(HttpClient browser, Account account, Uri provider)
+    {
+        string state = QueryHelpers.ParseQuery(provider.Query)["state"].ToString();
+        return browser.GetAsync($"/api/auth/{account.Provider}/callback?code={FakeProviders.CodeFor(account)}" +
+            $"&state={Uri.EscapeDataString(state)}");
     }
 
     /// <summary>A browser of its own, with its own cookies.</summary>

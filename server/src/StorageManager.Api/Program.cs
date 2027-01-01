@@ -1,3 +1,4 @@
+using Dapper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
@@ -16,6 +17,7 @@ if (args is ["migrate", ..])
     return 0;
 }
 
+DefaultTypeMap.MatchNamesWithUnderscores = true;
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
 
 builder.Services.AddOptions<AppOptions>()
@@ -39,6 +41,7 @@ builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.Ke
             Directory.CreateDirectory(app.Value.KeysPath), logs));
 
 builder.Services.AddUserSession();
+builder.Services.AddProviders(builder.Configuration);
 // Everything requires a signed-in user unless the endpoint says otherwise
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
@@ -67,6 +70,8 @@ app.MapGet("/readyz", async (NpgsqlDataSource db, ILogger<Program> log, Cancella
         return Results.Text("database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 }).AllowAnonymous();
+
+app.MapAuth();
 
 await app.RunAsync();
 return 0;

@@ -33,8 +33,22 @@ afterwards. Set `TEST_DATABASE` to a connection string to use another server.
 | `App__ImagesPath` | Folder for images |
 | `ConnectionStrings__App` | Database connection for the running API. `migrate` creates this login. |
 | `ConnectionStrings__Migrations` | Connection as the owner of the database, only for `migrate` |
+| `Auth__Google__ClientId`, `Auth__Google__ClientSecret` | Google sign-in. Left out: no Google sign-in. |
+| `Auth__Facebook__AppId`, `Auth__Facebook__AppSecret` | The same for Facebook |
 
 `/healthz` answers when the API runs, and `/readyz` when it also reaches the database.
+
+## Sign-in
+
+The API talks to Google and Facebook itself. Register these return addresses there, with the
+address from `App__PublicUrl` in front:
+
+- `/api/auth/google/callback`
+- `/api/auth/facebook/callback`
+
+A user is found by the provider's own user id, never by email. Two accounts with the same email
+stay separate until the signed-in user adds the other one (`POST /api/auth/{provider}/link`).
+The session is an encrypted cookie that holds only our own user id.
 
 ## Database
 

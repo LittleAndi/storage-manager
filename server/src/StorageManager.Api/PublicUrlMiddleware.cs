@@ -9,7 +9,9 @@ namespace StorageManager.Api;
 public class PublicUrlMiddleware(RequestDelegate next, IOptions<AppOptions> options)
 {
     private readonly string scheme = options.Value.PublicUrl.Scheme;
-    private readonly HostString host = HostString.FromUriComponent(options.Value.PublicUrl);
+    // Authority leaves out the default port. With ":443" the return address doesn't match the
+    // one that is registered at Google and Facebook.
+    private readonly HostString host = new(options.Value.PublicUrl.Authority);
 
     public Task Invoke(HttpContext context)
     {

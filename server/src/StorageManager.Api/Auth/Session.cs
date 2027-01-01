@@ -1,5 +1,8 @@
 using System.Security.Claims;
+using Dapper;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using StorageManager.Api.Data;
 
 namespace StorageManager.Api.Auth;
 
@@ -21,6 +24,17 @@ public static class Session
             options.Cookie.Path = "/";
             options.ExpireTimeSpan = TimeSpan.FromDays(60);
             options.SlidingExpiration = true;
+            // A deleted account is signed out everywhere, also where the cookie is still valid
+            options.Events.OnValidatePrincipal = async context =>
+            {
+                var id = context.Principal?.TryGetUserId();
+                var db = context.HttpContext.RequestServices.GetRequiredService<Database>();
+                bool exists = id is not null && await db.AsUser(id.Value,
+                    c => c.QuerySingleAsync<bool>("select exists (select 1 from users)"), context.HttpContext.RequestAborted);
+                if (exists) return;
+                context.RejectPrincipal();
+                await context.HttpContext.SignOutAsync(Scheme);
+            };
             // An API answers with a status code, it does not redirect to a sign-in page
             options.Events.OnRedirectToLogin = context =>
             {

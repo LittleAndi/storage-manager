@@ -32,6 +32,16 @@
         "resolved": "2.23.0",
         "contentHash": "nWArUZTdU7iqZLycLKWe0TDms48KKGE6pONH2terYNa8REXiqixrMOkf1sk5DHGMaUTqONU2YkS4SAXBhLStgw=="
       },
+      "Microsoft.AspNetCore.Authentication.Facebook": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "bYiKdsTYNV1WKAVoxENIlF618FVBIqW14SVhu2Dt4GSY5UUZnXDaNvkoeOmyje1ylDJKvXnGjB4HI38FST66xQ=="
+      },
+      "Microsoft.AspNetCore.Authentication.Google": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "ED9AiK1rEHFg+t28tvau2WxaV2tYWQHYqCYghMHPeEkstNkJk+EzgxYezR87Er2wNUwMY7OM2MXaXHTKwrLjdQ=="
+      },
       "Microsoft.AspNetCore.TestHost": {
         "type": "Transitive",
         "resolved": "10.0.16",
@@ -460,6 +470,8 @@
         "type": "Project",
         "dependencies": {
           "Dapper": "[2.1.100, )",
+          "Microsoft.AspNetCore.Authentication.Facebook": "[10.0.16, )",
+          "Microsoft.AspNetCore.Authentication.Google": "[10.0.16, )",
           "Npgsql.DependencyInjection": "[10.0.4, )"
         }
       }
