@@ -6,6 +6,22 @@ deployed by Flux ([ADR-0018](https://github.com/LittleAndi/homelab/blob/main/adr
 On a merge to `main`, `.github/workflows/images.yml` tests and publishes the images and a signed copy
 of `k8s/`. Flux checks the signature and updates the app. Until the switch, Azure still serves the live app.
 
+There are two environments, each with its own database, images, secrets and tunnel:
+
+| | Test | Live |
+|---|---|---|
+| Namespace | `storage-manager-test` | `storage-manager` |
+| Gets a new version | on every merge to `main` | when it is released |
+| Nightly copy of the database | no | yes |
+
+**Release.** Try the version in the test environment, then start the workflow `Release` under Actions. It
+gives the live environment exactly what the test environment has, or an older version if you name one,
+for example `sha-1a2b3c4`. Going back to an older version doesn't undo changes to the tables.
+
+The commands below are for the live environment. For the test one, use `-n storage-manager-test` and the
+Flux name `storage-manager-test`, and put `NAMESPACE=storage-manager-test` before the scripts, for example
+`NAMESPACE=storage-manager-test ./restore.sh`. Labels printed in the test environment lead to the test address.
+
 | Part | What it does | Where its data is |
 |---|---|---|
 | `storage-manager` | The web app and the API in one pod | Images and session keys in the volume `files` (ZFS) |
@@ -31,8 +47,8 @@ You need `kubectl` against the cluster.
    passwords itself. To change an answer later, run it again and then
    `kubectl -n storage-manager rollout restart deploy`.
 5. **Tenant.** Add `clusters/homelab/tenants/storage-manager.yaml` in homelab, which follows
-   `oci://ghcr.io/littleandi/storage-manager-deploy:main` and trusts signatures from this repo's
-   `images.yml` on `refs/heads/main`.
+   `oci://ghcr.io/littleandi/storage-manager-deploy` and trusts signatures from this repo's `images.yml`
+   on `refs/heads/main`. Live follows the tag `live`, and test follows `main`.
 
 ## Check
 
