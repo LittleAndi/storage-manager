@@ -8,7 +8,7 @@ COPY public public
 COPY src src
 RUN VITE_BACKEND=homelab npm run build
 
-FROM nginx/nginx-unprivileged:1.30.9-alpine@sha256:b9d79d7aac95e04034fa9db151ec63d82bf3f9dd5fdeca24407901e1e9ff8509
+FROM nginx/nginx-unprivileged:1.31.11-alpine@sha256:91ef99031c8597c197829080207d8c44cf057ec0f9bbd3b1bfe5824281b4900c
 COPY deploy/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY deploy/web/security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /source/dist /usr/share/nginx/html
