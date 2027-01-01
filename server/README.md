@@ -60,6 +60,18 @@ owns nothing and sets `app.user_id` in every transaction (`Database.AsUser`). Wi
 visible. What the rules don't allow directly, such as sharing a space, is done by functions in the
 `app` schema that check the caller themselves.
 
+## Images
+
+Uploads become a WebP of at most 4096 pixels per side, which is a full 12 megapixel photo, and a thumbnail of 480x360, in a folder named by the image's id
+under `App__ImagesPath`. Exif data is removed, because it can tell where a photo was taken. An image
+can be seen by those who can see its space or box. Until it is saved on one, only by the uploader.
+
+Images are converted one at a time to limit memory. Once an hour the API removes uploads that haven't
+been saved on anything within 24 hours, and files that are missing in the database. If many files are
+missing there it deletes nothing and logs an error, since that suggests the wrong database.
+
+Uploads pass through the temp folder, so a container with a read-only file system needs a writable `/tmp`.
+
 ## Security
 
 - Every endpoint requires sign-in unless it opts out with `AllowAnonymous`.

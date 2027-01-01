@@ -6,6 +6,8 @@ using Npgsql;
 using StorageManager.Api;
 using StorageManager.Api.Auth;
 using StorageManager.Api.Data;
+using StorageManager.Api.Images;
+using StorageManager.Api.Spaces;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
@@ -30,9 +32,13 @@ builder.Services.AddOptions<AppOptions>()
 builder.Services.ConfigureHttpJsonOptions(json =>
     json.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<RefusalHandler>();
 
 builder.Services.AddNpgsqlDataSource(Connection("App"));
 builder.Services.AddSingleton<Database>();
+builder.Services.AddSingleton<ImageStore>();
+builder.Services.AddSingleton<ImageCleanup>();
+builder.Services.AddHostedService(services => services.GetRequiredService<ImageCleanup>());
 
 builder.Services.AddDataProtection().SetApplicationName("storage-manager");
 builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
@@ -72,6 +78,10 @@ app.MapGet("/readyz", async (NpgsqlDataSource db, ILogger<Program> log, Cancella
 }).AllowAnonymous();
 
 app.MapAuth();
+app.MapSpaces();
+app.MapBoxes();
+app.MapMembers();
+app.MapImages();
 
 await app.RunAsync();
 return 0;
