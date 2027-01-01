@@ -7,6 +7,7 @@ using StorageManager.Api;
 using StorageManager.Api.Auth;
 using StorageManager.Api.Data;
 using StorageManager.Api.Images;
+using StorageManager.Api.Import;
 using StorageManager.Api.Spaces;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,6 +17,17 @@ if (args is ["migrate", ..])
 {
     using var logs = LoggerFactory.Create(l => l.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole());
     await Migrator.RunAsync(Connection("Migrations"), Connection("App"), logs.CreateLogger("Migrator"));
+    return 0;
+}
+
+// Copies everything from Supabase and Azure, see deploy/import.sh. Goes away after the move.
+if (args is ["import", ..])
+{
+    using var logs = LoggerFactory.Create(l => l.AddConsole().SetMinimumLevel(LogLevel.Warning));
+    using var http = new HttpClient();
+    var images = new ImageStore(Options.Create(new AppOptions { ImagesPath = Setting("App:ImagesPath") }), logs.CreateLogger<ImageStore>());
+    await new Importer(Setting("Import:Supabase"), Connection("Migrations"),
+        new BlobImages(http, new Uri(Setting("Import:Images"))), images, Console.WriteLine).Run(args.Contains("--replace"));
     return 0;
 }
 
@@ -85,6 +97,8 @@ app.MapImages();
 
 await app.RunAsync();
 return 0;
+
+string Setting(string name) => builder.Configuration[name] ?? throw new InvalidOperationException($"{name} is required");
 
 string Connection(string name) => builder.Configuration.GetConnectionString(name)
     ?? throw new InvalidOperationException($"ConnectionStrings:{name} is required");
