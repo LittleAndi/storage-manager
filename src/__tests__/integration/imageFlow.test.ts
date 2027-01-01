@@ -6,6 +6,12 @@ import {
     uploadImage,
 } from "@/lib/imageUpload";
 
+vi.mock("@/supabaseClient", () => ({
+    supabase: {
+        auth: { getSession: async () => ({ data: { session: null } }) },
+    },
+}));
+
 // We'll simulate fetch with a simple implementation that inspects URL & method
 
 interface FetchCall {
