@@ -18,9 +18,10 @@ There are two environments, each with its own database, images, secrets and tunn
 gives the live environment exactly what the test environment has, or an older version if you name one,
 for example `sha-1a2b3c4`. Going back to an older version doesn't undo changes to the tables.
 
-The commands below are for the live environment. For the test one, use `-n storage-manager-test` and the
-Flux name `storage-manager-test`, and put `NAMESPACE=storage-manager-test` before the scripts, for example
-`NAMESPACE=storage-manager-test ./restore.sh`. Labels printed in the test environment lead to the test address.
+The commands below are for the test environment. For the live one, write `storage-manager` instead of
+`storage-manager-test` everywhere, also as the Flux name. The scripts stop if `NAMESPACE` is missing, so
+that nothing happens to the live environment by mistake. Labels printed in the test environment lead to
+the test address.
 
 | Part | What it does | Where its data is |
 |---|---|---|
@@ -36,27 +37,27 @@ tunnel token are only in Secrets in the cluster.
 
 You need `kubectl` against the cluster.
 
-1. **Namespace.** Add the namespace `storage-manager` and its `flux` account in homelab
+1. **Namespace.** Add the namespace and its `flux` account in homelab
    (`clusters/homelab/infra/`), with the pod security level `restricted`. The images are public, so
    it needs no token for GHCR.
 2. **Tunnel.** Create a tunnel in Cloudflare. Copy only the token from the command it shows. Add a
    published application with the public address and the service URL `http://storage-manager`.
 3. **Google and Facebook.** Allow these return addresses in their settings:
    `https://<address>/api/auth/google/callback` and `https://<address>/api/auth/facebook/callback`.
-4. **Secrets.** Run `./create-secrets.sh` and answer the questions. It makes up the database
-   passwords itself. To change an answer later, run it again and then
-   `kubectl -n storage-manager rollout restart deploy`.
-5. **Tenant.** Add `clusters/homelab/tenants/storage-manager.yaml` in homelab, which follows
+4. **Secrets.** Run `NAMESPACE=storage-manager-test ./create-secrets.sh` and answer the questions. It
+   makes up the database passwords itself. To change an answer later, run it again and then
+   `kubectl -n storage-manager-test rollout restart deploy`.
+5. **Tenant.** Add a file for the environment in `clusters/homelab/tenants/` in homelab, which follows
    `oci://ghcr.io/littleandi/storage-manager-deploy` and trusts signatures from this repo's `images.yml`
    on `refs/heads/main`. Live follows the tag `live`, and test follows `main`.
 
 ## Check
 
 ```bash
-flux -n storage-manager get all
-kubectl -n storage-manager get pods
-kubectl -n storage-manager create job --from=cronjob/backup backup-manual
-kubectl -n storage-manager logs -f job/backup-manual
+flux -n storage-manager-test get all
+kubectl -n storage-manager-test get pods
+kubectl -n storage-manager-test create job --from=cronjob/backup backup-manual
+kubectl -n storage-manager-test logs -f job/backup-manual
 ```
 
 ## Copy from Supabase and Azure
@@ -69,10 +70,10 @@ You need the host and user of the session pooler in Supabase (Connect) with the 
 SAS URL for the container with images in Azure, with only Read and List.
 
 ```bash
-flux -n storage-manager suspend kustomization storage-manager
-./import.sh              # the first time, when the database is empty
-./import.sh --replace    # later: deletes everything in the home lab database first
-flux -n storage-manager resume kustomization storage-manager
+flux -n storage-manager-test suspend kustomization storage-manager-test
+NAMESPACE=storage-manager-test ./import.sh              # the first time, when the database is empty
+NAMESPACE=storage-manager-test ./import.sh --replace    # later: deletes everything in the home lab database first
+flux -n storage-manager-test resume kustomization storage-manager-test
 ```
 
 It ends with the number of rows on each side and an explanation of each difference. If it fails, the
@@ -88,10 +89,10 @@ This replaces everything in the database with the copy, and stops the app meanwh
 first if the database still works. Flux has to be paused, or it starts the app again too early.
 
 ```bash
-./restore.sh                                     # lists the copies
-flux -n storage-manager suspend kustomization storage-manager
-./restore.sh storage-manager-20270101-001502.dump
-flux -n storage-manager resume kustomization storage-manager
+NAMESPACE=storage-manager-test ./restore.sh                                     # lists the copies
+flux -n storage-manager-test suspend kustomization storage-manager-test
+NAMESPACE=storage-manager-test ./restore.sh storage-manager-20270101-001502.dump
+flux -n storage-manager-test resume kustomization storage-manager-test
 ```
 
 Images are not in the copies. They come back from a ZFS snapshot of the volume `files`. An image that

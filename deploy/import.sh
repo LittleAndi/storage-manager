@@ -1,9 +1,10 @@
 #!/bin/bash
 # Copies everything from Supabase and Azure to the home lab, and only reads from them. See README.md.
-#   ./import.sh             fills an empty database
-#   ./import.sh --replace   deletes everything in the database first
+#   NAMESPACE=storage-manager-test ./import.sh             fills an empty database
+#   NAMESPACE=storage-manager-test ./import.sh --replace   deletes everything in the database first
 # Nothing you type is shown, saved in the shell history or visible in the list of processes.
 set -euo pipefail
+: "${NAMESPACE:?Say which environment: NAMESPACE=storage-manager-test (test) or NAMESPACE=storage-manager (live)}"
 cd "$(dirname "$0")"
 
 case "${1:-}" in
@@ -11,7 +12,7 @@ case "${1:-}" in
   --replace) args='["import", "--replace"]' ;;
   *) echo "Unknown: $1" >&2; exit 1 ;;
 esac
-kube() { kubectl -n "${NAMESPACE:-storage-manager}" "$@"; }
+kube() { kubectl -n "$NAMESPACE" "$@"; }
 
 # Supabase: Connect > Session pooler shows the host and the user
 read -rp "Supabase host (session pooler, port 5432): " host
