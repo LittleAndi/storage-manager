@@ -1,0 +1,42 @@
+# prune: disabled, so that a broken deploy can never delete data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  # The node's own SSD. A database should not be on NFS.
+  storageClassName: local-path-retain
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: files
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  # Images, and the keys that encrypt the session cookie. ZFS over NFS, which has snapshots and
+  # is copied off-site (homelab ADR-0011).
+  storageClassName: nfs-client
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  storageClassName: nfs-client
+  accessModes: [ReadWriteMany]
+  resources:
+    requests:
+      storage: 5Gi

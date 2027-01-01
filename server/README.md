@@ -41,6 +41,12 @@ dotnet build -c Release                                  # in server/
 npm ci && npx playwright install chromium && npm test    # in e2e/
 ```
 
+To run them against the container images, which then start as in the cluster:
+
+```bash
+docker compose build && E2E_CONTAINERS=1 npm test        # in e2e/
+```
+
 ## Settings
 
 | Environment variable | Purpose |

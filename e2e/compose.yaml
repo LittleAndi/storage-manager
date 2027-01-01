@@ -1,0 +1,64 @@
+# The two images as they run in the cluster: together in one pod, without root and with a read-only
+# file system. Started by servers.mjs, which also has the stand-ins for Google and Facebook.
+x-restricted: &restricted
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-database: &database
+  ConnectionStrings__App: Host=postgres;Database=storage_manager;Username=storage_manager_api;Password=local-api;GssEncryptionMode=Disable
+  ConnectionStrings__Migrations: Host=postgres;Database=storage_manager;Username=postgres;Password=local-owner;GssEncryptionMode=Disable
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: storage_manager
+      POSTGRES_PASSWORD: local-owner
+    healthcheck:
+      test: pg_isready -h localhost
+      interval: 1s
+      retries: 30
+
+  migrate:
+    <<: *restricted
+    image: storage-manager-api
+    build: ../server
+    command: migrate
+    environment: *database
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *restricted
+    image: storage-manager-api
+    mem_limit: 768m
+    environment:
+      <<: *database
+      App__PublicUrl: http://localhost:5173
+      App__KeysPath: /data/keys
+      App__ImagesPath: /data/images
+      Auth__Google__ClientId: test
+      Auth__Google__ClientSecret: test
+      Auth__Facebook__AppId: test
+      Auth__Facebook__AppSecret: test
+      HTTPS_PROXY: http://host.docker.internal:5090
+      SSL_CERT_FILE: /fake/cert.pem
+    volumes:
+      - ${FAKE_PROVIDERS:-.}:/fake:ro
+    tmpfs:
+      - /tmp
+      - /data:uid=1654
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:5173:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *restricted
+    image: storage-manager-web
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+    network_mode: service:api
+    tmpfs: ["/tmp:uid=101"]

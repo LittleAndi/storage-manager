@@ -1,0 +1,119 @@
+name: Images
+
+# Builds the two images for the home lab and tests them: in a browser, and with the files in
+# deploy/k8s/ in a small cluster. On main it then publishes the images, and deploy/k8s/ as a signed
+# artifact, which Flux in the home lab follows (homelab ADR-0018). Pull requests publish nothing.
+#
+# The cluster only trusts signatures made by this file on refs/heads/main, so its name and the branch
+# are part of the security. Actions are locked to a commit, so that a moved tag can't run new code
+# with the right to sign. Dependabot updates them.
+#
+# The live app is built and deployed by the Azure workflow.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "src/**"
+      - "public/**"
+      - "server/**"
+      - "e2e/**"
+      - "index.html"
+      - "package*.json"
+      - "tsconfig*.json"
+      - "vite.config.ts"
+      - "deploy/**"
+      - "!deploy/README.md"
+      - ".github/workflows/images.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: e2e
+      - run: docker compose build
+        working-directory: e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - name: Test the images in a browser
+        run: npm test
+        working-directory: e2e
+        env:
+          E2E_CONTAINERS: "1"
+      - name: Check that the files for the cluster can be read
+        run: kubectl kustomize deploy/k8s > /dev/null
+      - name: Test the files in a small cluster
+        run: |
+          docker tag storage-manager-api storage-manager-api:test
+          docker tag storage-manager-web storage-manager-web:test
+          deploy/test/run.sh
+
+  publish:
+    needs: containers
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # signing with cosign, without a key of our own
+    env:
+      REGISTRY: ghcr.io/littleandi
+      ARTIFACT: oci://ghcr.io/littleandi/storage-manager-deploy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: fluxcd/flux2/action@23dcfe98fe672acdf44ecd9c60cbac41b57f5de8 # v2.10.1
+        with:
+          version: 2.10.1
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish the images
+        run: |
+          tag="sha-${GITHUB_SHA::7}"
+          source="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          docker build --label "$source" -t "$REGISTRY/storage-manager-api:$tag" server
+          docker build --label "$source" -t "$REGISTRY/storage-manager-web:$tag" -f deploy/web/Dockerfile .
+          docker push "$REGISTRY/storage-manager-api:$tag"
+          docker push "$REGISTRY/storage-manager-web:$tag"
+
+      - name: Publish and sign the files for the cluster
+        run: |
+          set -euo pipefail
+          tag="sha-${GITHUB_SHA::7}"
+          (cd deploy/k8s && kustomize edit set image \
+            "$REGISTRY/storage-manager-api:$tag" "$REGISTRY/storage-manager-web:$tag")
+          kubectl kustomize deploy/k8s > /dev/null
+          ref=$(flux push artifact "$ARTIFACT:$tag" \
+            --path=deploy/k8s \
+            --source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --revision="$GITHUB_REF_NAME@sha1:$GITHUB_SHA" \
+            --annotations="org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --output=json | jq -r '.repository + "@" + .digest')
+          cosign sign --yes "$ref"
+          # The cluster follows main, so that tag only moves once the signature exists
+          flux tag artifact "$ARTIFACT:$tag" --tag main
+          echo "Published $ref as $tag and main" >> "$GITHUB_STEP_SUMMARY"

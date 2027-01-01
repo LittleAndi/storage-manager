@@ -1,0 +1,126 @@
+# The web app (nginx) and the API in one pod. nginx sends /api/ to the API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-manager
+spec:
+  # One at a time. The old one stops before a new one changes the database.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: storage-manager
+  template:
+    metadata:
+      labels:
+        app: storage-manager
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Creates and updates the tables, as the owner of the database. The API has a login of its
+        # own with fewer rights, which this creates too.
+        - name: migrate
+          image: ghcr.io/littleandi/storage-manager-api
+          args: [migrate]
+          env:
+            - name: OWNER_PASSWORD
+              valueFrom: { secretKeyRef: { name: database, key: owner-password } }
+            - name: APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: database, key: app-password } }
+            - name: ConnectionStrings__Migrations
+              value: Host=postgres;Database=storage_manager;Username=postgres;Password=$(OWNER_PASSWORD);SslMode=Disable;GssEncryptionMode=Disable
+            - name: ConnectionStrings__App
+              value: Host=postgres;Database=storage_manager;Username=storage_manager_api;Password=$(APP_PASSWORD);SslMode=Disable;GssEncryptionMode=Disable
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext: &restricted
+            runAsUser: 1654
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: web
+          image: ghcr.io/littleandi/storage-manager-web
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext:
+            <<: *restricted
+            runAsUser: 101
+          volumeMounts:
+            - { name: web-tmp, mountPath: /tmp }
+        - name: api
+          image: ghcr.io/littleandi/storage-manager-api
+          ports:
+            - name: api
+              containerPort: 5080
+          env:
+            - name: APP_PASSWORD
+              valueFrom: { secretKeyRef: { name: database, key: app-password } }
+            - name: ConnectionStrings__App
+              value: Host=postgres;Database=storage_manager;Username=storage_manager_api;Password=$(APP_PASSWORD);SslMode=Disable;GssEncryptionMode=Disable
+            - name: App__PublicUrl
+              valueFrom: { secretKeyRef: { name: app, key: public-url } }
+            - name: App__KeysPath
+              value: /files/keys
+            - name: App__ImagesPath
+              value: /files/images
+            # A provider without settings is left out of the sign-in page
+            - name: Auth__Google__ClientId
+              valueFrom: { secretKeyRef: { name: app, key: google-client-id, optional: true } }
+            - name: Auth__Google__ClientSecret
+              valueFrom: { secretKeyRef: { name: app, key: google-client-secret, optional: true } }
+            - name: Auth__Facebook__AppId
+              valueFrom: { secretKeyRef: { name: app, key: facebook-app-id, optional: true } }
+            - name: Auth__Facebook__AppSecret
+              valueFrom: { secretKeyRef: { name: app, key: facebook-app-secret, optional: true } }
+          readinessProbe:
+            httpGet: { path: /readyz, port: api }
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: api }
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 128Mi }
+            # Converting one large photo peaks at about 420 MB, see issue 119
+            limits: { memory: 768Mi }
+          securityContext: *restricted
+          volumeMounts:
+            - { name: files, mountPath: /files }
+            - { name: api-tmp, mountPath: /tmp }
+      volumes:
+        - name: files
+          persistentVolumeClaim: { claimName: files }
+        - name: web-tmp
+          emptyDir: {}
+        # Uploads pass through here
+        - name: api-tmp
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage-manager
+spec:
+  selector:
+    app: storage-manager
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -59,6 +59,20 @@ updates:
           - "minor"
           - "patch"
 
+  # The images are locked to a digest, so that a build is the same until an update is merged.
+  - package-ecosystem: "docker"
+    directories:
+      - "/server"
+      - "/deploy/web"
+      - "/deploy/k8s"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # Stay on .NET 10 and Node 24, which have long-term support. A new major version of Postgres
+      # can't read the files of the old one.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
