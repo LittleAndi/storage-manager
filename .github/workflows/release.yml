@@ -1,0 +1,59 @@
+name: Release
+
+# Every merge to main goes to the test environment. This moves a version from there to the live one,
+# by giving it the tag that the live environment follows. Nothing is built, so the live environment
+# gets exactly what was tested. Start it under Actions > Release > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example sha-1a2b3c4. Empty: the one in the test environment."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/littleandi/storage-manager-deploy
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: fluxcd/flux2/action@efb8df68d7ecc2ad693d86f8472d27f6b65236ac # v2.10.2
+        with:
+          version: 2.10.2
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Move the live tag
+        run: |
+          set -euo pipefail
+          version="${VERSION:-main}"
+          if [[ ! "$version" =~ ^(main|sha-[0-9a-f]{7})$ ]]; then
+            echo "::error::Not a version: it looks like sha-1a2b3c4"; exit 1
+          fi
+          # The digest, so that what is checked is also what is released
+          name="${IMAGE#ghcr.io/}"
+          token=$(curl -sSf "https://ghcr.io/token?scope=repository:$name:pull" | jq -r .token)
+          digest=$(curl -sSfI "https://ghcr.io/v2/$name/manifests/$version" \
+            -H "Authorization: Bearer $token" -H "Accept: application/vnd.oci.image.manifest.v1+json" |
+            tr -d '\r' | awk 'tolower($1) == "docker-content-digest:" {print $2}')
+          cosign verify "$IMAGE@$digest" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/images.yml@refs/heads/main" > /dev/null
+          flux tag artifact "oci://$IMAGE@$digest" --tag live
+          echo "Released $version ($digest)" >> "$GITHUB_STEP_SUMMARY"
