@@ -1,0 +1,13 @@
+# The database for local development and tests. Nothing here is used in production.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: storage_manager
+      POSTGRES_PASSWORD: local-owner
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+volumes:
+  postgres:

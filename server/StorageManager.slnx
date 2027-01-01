@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/StorageManager.Api/StorageManager.Api.csproj" />
+  <Project Path="tests/StorageManager.Api.Tests/StorageManager.Api.Tests.csproj" />
+</Solution>

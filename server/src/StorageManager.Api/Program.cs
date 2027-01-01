@@ -1,0 +1,65 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+using Npgsql;
+using StorageManager.Api;
+using StorageManager.Api.Auth;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
+
+builder.Services.AddOptions<AppOptions>()
+    .BindConfiguration(AppOptions.Section)
+    .Validate(o => o.PublicUrl is { IsAbsoluteUri: true }, "App:PublicUrl must be a full address")
+    .Validate(o => o.KeysPath.Length > 0, "App:KeysPath is required")
+    .Validate(o => o.ImagesPath.Length > 0, "App:ImagesPath is required")
+    .ValidateOnStart();
+
+builder.Services.ConfigureHttpJsonOptions(json =>
+    json.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
+builder.Services.AddProblemDetails();
+
+builder.Services.AddNpgsqlDataSource(builder.Configuration.GetConnectionString("App")
+    ?? throw new InvalidOperationException("ConnectionStrings:App is required"));
+
+builder.Services.AddDataProtection().SetApplicationName("storage-manager");
+builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
+    .Configure<IOptions<AppOptions>, ILoggerFactory>((keys, app, logs) => keys.XmlRepository =
+        new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
+            Directory.CreateDirectory(app.Value.KeysPath), logs));
+
+builder.Services.AddUserSession();
+// Everything requires a signed-in user unless the endpoint says otherwise
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseMiddleware<PublicUrlMiddleware>();
+app.UseMiddleware<SameOriginMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
+app.MapGet("/readyz", async (NpgsqlDataSource db, ILogger<Program> log, CancellationToken stop) =>
+{
+    try
+    {
+        await using var command = db.CreateCommand("select 1");
+        await command.ExecuteScalarAsync(stop);
+        return Results.Text("ok");
+    }
+    catch (NpgsqlException ex)
+    {
+        log.LogWarning(ex, "The database does not answer");
+        return Results.Text("database unavailable", statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}).AllowAnonymous();
+
+await app.RunAsync();
+return 0;
+
+public partial class Program;
