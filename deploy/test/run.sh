@@ -2,6 +2,7 @@
 # Starts everything in k8s/ in an empty test cluster, and checks the security rules, the network
 # rules, the backup and the restore. Needs kind, and the images storage-manager-{api,web}:test.
 set -euo pipefail
+export NAMESPACE=storage-manager
 cd "$(dirname "$0")"
 
 cluster=storage-manager-test

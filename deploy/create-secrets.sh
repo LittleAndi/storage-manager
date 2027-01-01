@@ -2,8 +2,9 @@
 # Creates the Secrets that the files in k8s/ use. Run it once, before the first deploy.
 # Nothing you type is shown, saved in the shell history or visible in the list of processes.
 set -euo pipefail
+: "${NAMESPACE:?Say which environment: NAMESPACE=storage-manager-test (test) or NAMESPACE=storage-manager (live)}"
 
-kube() { kubectl -n "${NAMESPACE:-storage-manager}" "$@"; }
+kube() { kubectl -n "$NAMESPACE" "$@"; }
 
 ask() { # name, question
   local value

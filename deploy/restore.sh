@@ -1,11 +1,12 @@
 #!/bin/bash
 # Lists the copies of the database, or replaces the database with one of them. See README.md.
-#   ./restore.sh
-#   ./restore.sh storage-manager-20270101-001502.dump
+#   NAMESPACE=storage-manager-test ./restore.sh
+#   NAMESPACE=storage-manager-test ./restore.sh storage-manager-20270101-001502.dump
 set -euo pipefail
+: "${NAMESPACE:?Say which environment: NAMESPACE=storage-manager-test (test) or NAMESPACE=storage-manager (live)}"
 
 file="${1:-}"
-kube() { kubectl -n "${NAMESPACE:-storage-manager}" "$@"; }
+kube() { kubectl -n "$NAMESPACE" "$@"; }
 
 # Runs a command in the same kind of pod as the nightly backup
 run() {
