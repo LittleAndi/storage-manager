@@ -10,6 +10,8 @@ export class Person {
   readonly email: string;
   /** What happens at the provider's page. */
   atProvider: "sign in" | "cancel" = "sign in";
+  /** What the browser refused because of the content security policy. */
+  readonly blocked: string[] = [];
   private readonly id = randomUUID();
 
   constructor(page: Page, name: string) {
@@ -21,6 +23,9 @@ export class Person {
   static async arrive(browser: Browser, options: object, name: string) {
     const context = await browser.newContext(options);
     const person = new Person(await context.newPage(), name);
+    person.page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) person.blocked.push(message.text());
+    });
     // Playwright doesn't see requests that come from a redirect, so the redirect to the provider is changed
     await context.route(/\/api\/auth\/(google|facebook)\?/, async (route) => {
       const response = await route.fetch({ maxRedirects: 0 });
@@ -115,6 +120,7 @@ export const test = base.extend<{ arrive: (name: string) => Promise<Person>; som
       return person;
     });
     await Promise.all(people.map((p) => p.page.context().close()));
+    expect(people.flatMap((p) => p.blocked)).toEqual([]);
   },
   /** A new person who has signed in. */
   someone: async ({ arrive }, provide) => {

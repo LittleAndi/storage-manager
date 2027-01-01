@@ -17,7 +17,9 @@ export default defineConfig({
   webServer: {
     command: "node servers.mjs",
     url: "http://localhost:5173/api/auth/providers",
+    // Building the images takes a while
+    timeout: process.env.E2E_CONTAINERS === "1" ? 600_000 : 60_000,
     reuseExistingServer: !process.env.CI,
-    gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
+    gracefulShutdown: { signal: "SIGTERM", timeout: 20_000 },
   },
 });
