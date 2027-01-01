@@ -86,4 +86,15 @@ sql "update restore_test set value = 'after'" > /dev/null
 [ "$(sql "$policies")" = "$before" ] || fail "the access rules didn't come back"
 as cloudflared "${app[@]}" > /dev/null || fail "the app doesn't work after the restore"
 
+echo "The copy from Supabase starts, and stops without changes when Supabase can't be reached"
+if printf '%s\n' supabase.invalid postgres.test 'p"w;d' 'https://azure.invalid/images?sig=x' | ../import.sh --replace > /tmp/import.log 2>&1; then
+  fail "the copy should have failed"
+fi
+cat /tmp/import.log
+grep -q "supabase.invalid\|Name or service not known" /tmp/import.log || fail "the copy didn't get as far as Supabase"
+if grep -qi "warning\|sig=x" /tmp/import.log; then fail "the copy gives a warning or shows a key"; fi
+if kube get secret import > /dev/null 2>&1; then fail "the keys for the copy are left behind"; fi
+kube rollout status deploy/storage-manager --timeout=120s
+[ "$(sql "select value from restore_test")" = before ] || fail "the copy changed the database"
+
 echo "All checks passed"

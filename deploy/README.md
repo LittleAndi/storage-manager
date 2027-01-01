@@ -43,6 +43,29 @@ kubectl -n storage-manager create job --from=cronjob/backup backup-manual
 kubectl -n storage-manager logs -f job/backup-manual
 ```
 
+## Copy from Supabase and Azure
+
+`import.sh` copies users, spaces, boxes, items, members and images, with the same ids, so that printed
+labels keep working. It only reads from Supabase and Azure, and can be run as many times as needed.
+The app is stopped meanwhile.
+
+You need the host and user of the session pooler in Supabase (Connect) with the database password, and a
+SAS URL for the container with images in Azure, with only Read and List.
+
+```bash
+flux -n storage-manager suspend kustomization storage-manager
+./import.sh              # the first time, when the database is empty
+./import.sh --replace    # later: deletes everything in the home lab database first
+flux -n storage-manager resume kustomization storage-manager
+```
+
+It ends with the number of rows on each side and an explanation of each difference. If it fails, the
+database is unchanged. Images that were already copied are skipped, so run it once well before the switch.
+
+- Facebook gives each Facebook app its own user ids, so keep the same Facebook app. Otherwise people who
+  sign in with Facebook get a new, empty account.
+- Images are converted again, which also removes the place where a photo was taken.
+
 ## Restore the database
 
 This replaces everything in the database with the copy, and stops the app meanwhile. Make a new copy
