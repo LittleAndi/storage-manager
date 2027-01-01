@@ -1,120 +1,50 @@
 import { useState } from "react";
+import { backend, type BoxChange, type SpaceChange } from "@/backend";
 import { useSpacesStore } from "@/state/spacesStore";
 import { useBoxesStore } from "@/state/boxesStore";
-import { supabase } from "@/supabaseClient";
 import type { Box, Space } from "@/types/entities";
-import type { Database } from "@/types/database.types";
-import { deleteImages } from "@/lib/imageUpload";
-import { normalizeImageIds } from "@/lib/imageRefs";
+import { imageIdsAfter } from "@/lib/imageRefs";
 
-type TablesUpdate<T extends keyof Database["public"]["Tables"]> =
-    Database["public"]["Tables"][T]["Update"];
+type UseEntityUpdateArgs =
+    & ({ kind: "space"; entity: Space } | { kind: "box"; entity: Box })
+    & {
+        onSuccess?: () => void;
+        onError?: (err: unknown) => void;
+    };
 
-type Kind = "space" | "box";
-
-interface UseEntityUpdateArgs<TPatch extends Record<string, unknown>> {
-    kind: Kind;
-    entity: Space | Box;
-    onSuccess?: (updated: Space | Box) => void;
-    onError?: (err: unknown) => void;
-    mapPatchToDb?: (patch: TPatch) => Record<string, unknown>; // optional customization
+/** The space or box as it is after a change. */
+function changed<T extends Space | Box>(entity: T, change: BoxChange): T {
+    const updated = { ...entity, ...change } as T;
+    if ("image_ids" in change || "image_id" in change) {
+        updated.image_ids = imageIdsAfter(entity, change);
+        updated.image_id = updated.image_ids[0];
+    }
+    return updated;
 }
 
-export function useEntityUpdate<TPatch extends Record<string, unknown>>(
-    { kind, entity, onSuccess, onError, mapPatchToDb }: UseEntityUpdateArgs<
-        TPatch
-    >,
+export function useEntityUpdate<TChange extends SpaceChange | BoxChange>(
+    args: UseEntityUpdateArgs,
 ) {
     const updateSpace = useSpacesStore((s) => s.updateSpace);
     const updateBox = useBoxesStore((s) => s.updateBox);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<unknown>(null);
 
-    async function mutate(patch: TPatch) {
+    async function mutate(change: TChange) {
         setLoading(true);
         setError(null);
         try {
-            const dbPatch = mapPatchToDb ? mapPatchToDb(patch) : patch;
-            if (kind === "space") {
-                const { error: err } = await supabase.from("spaces").update(
-                    dbPatch as TablesUpdate<"spaces">,
-                ).eq("id", entity.id);
-                if (err) throw err;
-                const entityImageIds = normalizeImageIds(
-                    entity.image_ids,
-                    entity.image_id,
-                );
-                const patchHasImages =
-                    Object.prototype.hasOwnProperty.call(patch, "image_ids") ||
-                    Object.prototype.hasOwnProperty.call(patch, "image_id");
-                const nextImageIds = patchHasImages
-                    ? normalizeImageIds(
-                        (patch as { image_ids?: string[] }).image_ids,
-                        (patch as { image_id?: string | null }).image_id ??
-                            null,
-                    )
-                    : entityImageIds;
-                const updatedBase: Space = {
-                    ...(entity as Space),
-                    ...patch,
-                } as Space;
-                const updated: Space = patchHasImages
-                    ? {
-                        ...updatedBase,
-                        image_id: nextImageIds[0],
-                        image_ids: nextImageIds,
-                    }
-                    : updatedBase;
-                updateSpace(updated);
-                onSuccess?.(updated);
-                const removedImageIds = entityImageIds.filter((id) =>
-                    !nextImageIds.includes(id)
-                );
-                if (removedImageIds.length) {
-                    void deleteImages(removedImageIds);
-                }
+            if (args.kind === "space") {
+                await backend.spaces.update(args.entity, change);
+                updateSpace(changed(args.entity, change));
             } else {
-                const { error: err } = await supabase.from("boxes").update(
-                    dbPatch as TablesUpdate<"boxes">,
-                ).eq("id", entity.id);
-                if (err) throw err;
-                const entityImageIds = normalizeImageIds(
-                    entity.image_ids,
-                    entity.image_id,
-                );
-                const patchHasImages =
-                    Object.prototype.hasOwnProperty.call(patch, "image_ids") ||
-                    Object.prototype.hasOwnProperty.call(patch, "image_id");
-                const nextImageIds = patchHasImages
-                    ? normalizeImageIds(
-                        (patch as { image_ids?: string[] }).image_ids,
-                        (patch as { image_id?: string | null }).image_id ??
-                            null,
-                    )
-                    : entityImageIds;
-                const updatedBase: Box = {
-                    ...(entity as Box),
-                    ...patch,
-                } as Box;
-                const updated: Box = patchHasImages
-                    ? {
-                        ...updatedBase,
-                        image_id: nextImageIds[0],
-                        image_ids: nextImageIds,
-                    }
-                    : updatedBase;
-                updateBox(updated);
-                onSuccess?.(updated);
-                const removedImageIds = entityImageIds.filter((id) =>
-                    !nextImageIds.includes(id)
-                );
-                if (removedImageIds.length) {
-                    void deleteImages(removedImageIds);
-                }
+                await backend.boxes.update(args.entity, change);
+                updateBox(changed(args.entity, change));
             }
+            args.onSuccess?.();
         } catch (e) {
             setError(e);
-            onError?.(e);
+            args.onError?.(e);
             throw e;
         } finally {
             setLoading(false);

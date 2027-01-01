@@ -4,14 +4,13 @@ import {
     deleteImages,
     getImageUrls,
     ImageUploadError,
-    uploadAndMaybeConfirm,
     uploadImage,
-} from "@/lib/imageUpload";
+} from "@/backend/supabase/images";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The API helpers read the signed-in user's token from the Supabase client
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
-vi.mock("@/supabaseClient", () => ({ supabase: { auth: { getSession } } }));
+vi.mock("@/backend/supabase/client", () => ({ supabase: { auth: { getSession } } }));
 const signedIn = { data: { session: { access_token: "user-token" } } };
 
 // Simple mock for global fetch
@@ -131,36 +130,6 @@ describe("imageUpload helper", () => {
         // For img2 only original provided; function should fallback to use same for thumbnail & original
         expect(res.img2.thumbnail).toBe("https://example/img2-orig.webp");
         expect(res.img2.original).toBe("https://example/img2-orig.webp");
-        expect(res.img1.blobs.length).toBe(2);
-        expect(res.img2.blobs.length).toBe(1);
-    });
-
-    it("uploadAndMaybeConfirm confirms immediately when entityId and metadataKey provided", async () => {
-        let confirmCalled = false;
-        mockFetch(async (input, init) => {
-            const url = input.toString();
-            if (url.startsWith("/api/images/") && init?.method === "POST") {
-                return new Response(
-                    JSON.stringify({ image_id: "imgC", preview_url: "p" }),
-                    { status: 200 },
-                );
-            }
-            if (url === "/api/images/imgC" && init?.method === "PUT") {
-                confirmCalled = true;
-                return new Response(JSON.stringify({ message: "ok" }), {
-                    status: 200,
-                });
-            }
-            return new Response("not found", { status: 404 });
-        });
-
-        const file = new File(["abc"], "confirm.png", { type: "image/png" });
-        const res = await uploadAndMaybeConfirm(file, {
-            entityId: "box999",
-            metadataKey: "box_id",
-        });
-        expect(res.imageId).toBe("imgC");
-        expect(confirmCalled).toBe(true);
     });
 
     it("confirmImages calls confirmImage for each unique id in parallel and swallows errors", async () => {

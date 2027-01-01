@@ -185,7 +185,7 @@ Always apply the migration **before** deploying new frontend/API code that depen
 ```powershell
 npx supabase login
 # PowerShell 7.4+: it writes the redirected output as UTF-8 without a BOM (Windows PowerShell 5.1 writes UTF-16)
-npx supabase gen types typescript --remote=<your-project-ref> --schema public > .\src\types\database.types.ts
+npx supabase gen types typescript --remote=<your-project-ref> --schema public > .\src\backend\supabase\database.types.ts
 ```
 
 ## Environment Variables (Supabase Connection)

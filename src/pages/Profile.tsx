@@ -7,20 +7,18 @@ import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { supabase } from "../supabaseClient";
+import { backend } from "@/backend";
 import { useNavigate } from "react-router-dom";
 
 const Profile: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
-  const setToken = useAuthStore((state) => state.setToken);
   const navigate = useNavigate();
   const [logoutOpen, setLogoutOpen] = React.useState(false);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await backend.auth.signOut();
     setUser(null);
-    setToken(null);
     toast.success("Signed out");
     navigate("/auth");
   };

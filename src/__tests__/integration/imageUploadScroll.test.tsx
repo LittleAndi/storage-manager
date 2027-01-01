@@ -11,24 +11,17 @@ vi.mock("@/lib/imageUrls", () => ({
   prefetchImageUrls: vi.fn().mockResolvedValue({}),
 }));
 
-// Mock uploadImage/confirmImages so uploads resolve without hitting the network
-vi.mock("@/lib/imageUpload", () => ({
-  uploadImage: vi
+// Mock the backend so uploads resolve without hitting the network
+vi.mock("@/backend", () => ({ backend: { images: {
+  upload: vi
     .fn()
     .mockResolvedValueOnce({ imageId: "new1", previewUrl: "https://cdn/new1.jpg" })
     .mockResolvedValueOnce({ imageId: "new2", previewUrl: "https://cdn/new2.jpg" }),
-  confirmImages: vi.fn().mockResolvedValue(undefined),
-}));
+  keep: vi.fn().mockResolvedValue(undefined),
+} } }));
 
 vi.mock("@/hooks/useEntityUpdate", () => ({
   useEntityUpdate: () => ({ mutate: vi.fn(), loading: false }),
-}));
-
-vi.mock("@/supabaseClient", () => ({
-  supabase: {
-    from: () => ({ update: () => ({ eq: () => ({ error: null }) }) }),
-    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
-  },
 }));
 
 vi.mock("@/components/ui/alert-dialog", () => {

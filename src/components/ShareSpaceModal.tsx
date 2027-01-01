@@ -3,15 +3,14 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/supabaseClient";
+import { backend } from "@/backend";
 import { useAuthStore } from "@/state/authStore";
 import { toast } from "sonner";
 
 /**
  * ShareSpaceModal
  * Allows an owner to add another existing user (by email) to a space.
- * Uses the Postgres function `add_space_member` so that email->user resolution and
- * permission enforcement happen securely in the database layer.
+ * The server finds the user and checks the permission.
  */
 interface ShareSpaceModalProps {
   open: boolean;
@@ -59,36 +58,20 @@ export const ShareSpaceModal: React.FC<ShareSpaceModalProps> = ({ open, onClose,
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc("add_space_member", {
-        p_member_role: role,
-        p_space_id: spaceId,
-        p_user_email: trimmed,
-      });
-      if (error) {
-        // Common constraint error patterns
-        if (error.message.toLowerCase().includes("duplicate") || error.code === "23505") {
-          toast.info("User already a member.");
-        } else if (error.message.toLowerCase().includes("not found")) {
-          toast.error("No user with that email.");
-        } else if (error.message.toLowerCase().includes("permission")) {
-          toast.error("You don't have permission to share this space.");
-        } else {
-          toast.error("Share failed: " + error.message);
-        }
-        setLoading(false);
-        return;
-      }
-      if (data) {
+      const result = await backend.spaces.share(spaceId, trimmed, role);
+      if (result === "shared") {
         toast.success("Space shared.");
         onShared?.({ email: trimmed, role, userId: "" });
         handleClose();
-      } else {
-        toast.error("Could not share space (unexpected response).");
-        setLoading(false);
+        return;
       }
+      if (result === "already_member") toast.info("User already a member.");
+      else if (result === "no_user") toast.error("No user with that email.");
+      else toast.error("You don't have permission to share this space.");
+      setLoading(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error("Unexpected error: " + msg);
+      toast.error("Share failed: " + msg);
       setLoading(false);
     }
   };

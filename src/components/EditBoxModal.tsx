@@ -5,7 +5,7 @@ import type { Box } from "@/types/entities";
 import type { BoxFormValues } from "@/schemas/boxSchema";
 import { toast } from "sonner";
 import { BoxForm } from "./BoxForm";
-import { confirmImages } from "@/lib/imageUpload";
+import { backend, type BoxChange } from "@/backend";
 import { normalizeImageIds } from "@/lib/imageRefs";
 
 interface EditBoxModalProps {
@@ -17,7 +17,7 @@ interface EditBoxModalProps {
 const EditBoxModal: React.FC<EditBoxModalProps> = ({ open, onClose, box }) => {
   // Form logic moved to shared BoxForm component with preloading built-in.
 
-  const { mutate, loading } = useEntityUpdate<BoxFormValues>({
+  const { mutate, loading } = useEntityUpdate<BoxChange>({
     kind: "box",
     entity: box,
     onSuccess: () => toast.success("Box updated"),
@@ -26,7 +26,7 @@ const EditBoxModal: React.FC<EditBoxModalProps> = ({ open, onClose, box }) => {
 
   async function onSubmit(values: BoxFormValues) {
     const image_ids = normalizeImageIds(values.image_ids);
-    await mutate({ ...values, image_id: image_ids[0] || null, image_ids } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await mutate({ ...values, image_id: image_ids[0] || null, image_ids });
     onClose();
   }
 
@@ -53,10 +53,7 @@ const EditBoxModal: React.FC<EditBoxModalProps> = ({ open, onClose, box }) => {
           submitLabel="Save"
           includeDescriptions={false}
           onImagesUploaded={async (results) => {
-            await confirmImages(results.map((result) => result.imageId), {
-              metadataKey: "box_id",
-              metadataValue: box.id,
-            });
+            await backend.images.keep(results.map((result) => result.imageId), { kind: "box", id: box.id });
           }}
         />
       </AlertDialogContent>

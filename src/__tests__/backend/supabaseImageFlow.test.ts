@@ -2,11 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     confirmImage,
     getImageUrls,
-    uploadAndMaybeConfirm,
     uploadImage,
-} from "@/lib/imageUpload";
+} from "@/backend/supabase/images";
 
-vi.mock("@/supabaseClient", () => ({
+vi.mock("@/backend/supabase/client", () => ({
     supabase: {
         auth: { getSession: async () => ({ data: { session: null } }) },
     },
@@ -132,17 +131,6 @@ describe("image upload + confirm + batch URL flow", () => {
     it("confirmImage returns false when missing metadata", async () => {
         const ok = await confirmImage("cid", { metadataKey: "space_id" });
         expect(ok).toBe(false); // missing value
-    });
-
-    it("uploadAndMaybeConfirm confirms immediately when entityId present", async () => {
-        const file = new File(["data"], "c.png");
-        const res = await uploadAndMaybeConfirm(file, {
-            entityId: "box1",
-            metadataKey: "box_id",
-        });
-        expect(res.imageId).toBeTruthy();
-        const putCall = calls.find((c) => c.init?.method === "PUT");
-        expect(putCall).toBeTruthy();
     });
 
     it("getImageUrls maps ids and skips missing (structured)", async () => {

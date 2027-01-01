@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { MultiImageUploadField } from "@/components/forms/MultiImageUploadField";
-import { type UploadResult } from "@/lib/imageUpload";
+import { type UploadResult } from "@/backend";
 
 export interface BoxFormProps {
   mode: "create" | "edit";

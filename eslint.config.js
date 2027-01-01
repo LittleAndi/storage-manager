@@ -20,4 +20,12 @@ export default tseslint.config([
       globals: globals.browser,
     },
   },
+  {
+    // What the app needs from a server goes through src/backend, so that it can be replaced
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/backend/**', 'src/__tests__/backend/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: ['@supabase/*', '**/backend/*'] }],
+    },
+  },
 ])

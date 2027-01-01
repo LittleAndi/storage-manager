@@ -2,10 +2,7 @@ import React from "react";
 import { useFormContext } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import {
-    uploadImage,
-    type UploadResult,
-} from "@/lib/imageUpload";
+import { backend, type UploadResult } from "@/backend";
 import {
     getCachedImageUrl,
     prefetchImageUrls,
@@ -101,7 +98,7 @@ export const MultiImageUploadField: React.FC<MultiImageUploadFieldProps> = ({
         try {
             const uploads = await Promise.all(
                 Array.from(files).map(async (file) => {
-                    const result = await uploadImage(file);
+                    const result = await backend.images.upload(file);
                     return result;
                 }),
             );
