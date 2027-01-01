@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { Input } from "@/components/ui/input";
-import { uploadImage, type UploadResult } from "@/lib/imageUpload";
+import { backend, type UploadResult } from "@/backend";
 
 // Shape we keep in form state: store image_id plus local preview (not persisted)
 interface ImageFieldValue {
@@ -49,7 +49,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = (props) => {
     setUploading(true);
     onUploadingChange?.(true);
     try {
-      const result = await uploadImage(file);
+      const result = await backend.images.upload(file);
       const field: ImageFieldValue = { image_id: result.imageId, preview_url: result.previewUrl || URL.createObjectURL(file) };
       setValue(name as any, field, { shouldDirty: true, shouldTouch: true }); // eslint-disable-line @typescript-eslint/no-explicit-any
       onUploaded?.(result);

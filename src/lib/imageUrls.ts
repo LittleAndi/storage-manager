@@ -1,4 +1,4 @@
-import { getImageUrls } from "@/lib/imageUpload";
+import { backend } from "@/backend";
 
 /**
  * Shared signed URL resolution + caching layer for images (spaces & boxes).
@@ -33,7 +33,7 @@ export async function resolveImageUrl(
 
     const p = (async () => {
         try {
-            const result = await getImageUrls([imageId]);
+            const result = await backend.images.urls([imageId]);
             const set = result[imageId];
             if (set) {
                 urlCache[imageId] = {
@@ -72,7 +72,7 @@ export async function prefetchImageUrls(
         );
     }
     // Single batched call
-    const promise = getImageUrls(toFetch).then((map) => {
+    const promise = backend.images.urls(toFetch).then((map) => {
         const out: Record<string, string> = {};
         for (const [id, set] of Object.entries(map)) {
             if (set) {

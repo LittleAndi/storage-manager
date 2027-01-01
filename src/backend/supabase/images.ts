@@ -1,4 +1,5 @@
-import { supabase } from "@/supabaseClient";
+import type { ImageUrlSet, UploadResult } from "../types";
+import { supabase } from "./client";
 
 /**
  * Shared image upload & confirm helper for spaces and boxes.
@@ -13,11 +14,6 @@ import { supabase } from "@/supabaseClient";
  *
  * Every call needs a signed-in user, see authHeaders().
  */
-
-export interface UploadResult {
-    imageId: string;
-    previewUrl?: string; // temporary signed URL for immediate preview
-}
 
 export interface ConfirmOptions {
     /** optional key (e.g., space_id or box_id) */
@@ -135,13 +131,6 @@ export interface ImageBlobInfo {
     type: string; // 'thumbnail' | 'original' (string to allow forward compat)
 }
 
-export interface ImageUrlSet {
-    thumbnail?: string; // preferred small preview
-    original?: string; // full resolution (still webp but higher quality)
-    // Keep raw list for any future UI needs (e.g., additional transforms)
-    blobs: ImageBlobInfo[];
-}
-
 /** Resolve a set of image ids to signed URLs (thumbnail + original). */
 export async function getImageUrls(
     imageIds: string[],
@@ -173,32 +162,7 @@ export async function getImageUrls(
         // Fallbacks: if only one exists use it for both roles
         if (!thumbnail && original) thumbnail = original;
         if (!original && thumbnail) original = thumbnail;
-        map[imageId] = { thumbnail, original, blobs };
+        map[imageId] = { thumbnail, original };
     }
     return map;
-}
-
-/** Convenience: upload (immediate preview) then later confirm after entity creation. */
-export async function uploadAndMaybeConfirm(
-    file: File,
-    confirm?: {
-        afterEntityId?: string;
-        entityId?: string;
-        metadataKey?: string;
-    },
-): Promise<UploadResult> {
-    const result = await uploadImage(file);
-    // If entity id already known we can confirm immediately
-    if (confirm?.entityId && confirm.metadataKey) {
-        try {
-            await confirmImage(result.imageId, {
-                metadataKey: confirm.metadataKey,
-                metadataValue: confirm.entityId,
-            });
-        } catch {
-            // swallow so UI can still show preview; subsequent retry path can exist
-            /* noop */
-        }
-    }
-    return result;
 }

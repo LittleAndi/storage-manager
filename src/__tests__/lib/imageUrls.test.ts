@@ -1,12 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prefetchImageUrls, resolveImageUrl } from "@/lib/imageUrls";
-import * as imageUpload from "@/lib/imageUpload";
+import { backend } from "@/backend";
 
-vi.mock("@/supabaseClient", () => ({
-    supabase: {
-        auth: { getSession: async () => ({ data: { session: null } }) },
-    },
-}));
+vi.mock("@/backend", () => ({ backend: { images: { urls: vi.fn() } } }));
 
 // Helper to access internal cache indirectly by calling resolve and reading getCachedImageUrl
 
@@ -23,11 +19,10 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("fetches and caches a URL (resolveImageUrl)", async () => {
-        const spy = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({
+        const spy = vi.spyOn(backend.images, "urls").mockResolvedValue({
             abc: {
                 thumbnail: "https://cdn/x/abc-thumb.jpg",
                 original: "https://cdn/x/abc-orig.jpg",
-                blobs: [],
             },
         });
         const url = await resolveImageUrl("abc", { variant: "thumbnail" });
@@ -42,14 +37,13 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("coalesces concurrent requests for same id", async () => {
-        const spy = vi.spyOn(imageUpload, "getImageUrls").mockImplementation(
+        const spy = vi.spyOn(backend.images, "urls").mockImplementation(
             async (ids: string[]) => {
                 await new Promise((r) => setTimeout(r, 10));
                 return {
                     [ids[0]]: {
                         thumbnail: "https://cdn/x/shared-thumb.jpg",
                         original: "https://cdn/x/shared-orig.jpg",
-                        blobs: [],
                     },
                 };
             },
@@ -63,9 +57,9 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("prefetchImageUrls batches multiple ids and populates cache", async () => {
-        const spy = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({
-            a: { thumbnail: "u/a_t", original: "u/a_o", blobs: [] },
-            b: { thumbnail: "u/b_t", original: "u/b_o", blobs: [] },
+        const spy = vi.spyOn(backend.images, "urls").mockResolvedValue({
+            a: { thumbnail: "u/a_t", original: "u/a_o" },
+            b: { thumbnail: "u/b_t", original: "u/b_o" },
         });
         const res = await prefetchImageUrls(["a", "b"]);
         expect(res).toEqual({ a: "u/a_t", b: "u/b_t" });
@@ -77,13 +71,13 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("prefetchImageUrls skips cached ids and only fetches missing", async () => {
-        vi.spyOn(imageUpload, "getImageUrls").mockResolvedValueOnce({
-            c: { thumbnail: "u/c_t", original: "u/c_o", blobs: [] },
+        vi.spyOn(backend.images, "urls").mockResolvedValueOnce({
+            c: { thumbnail: "u/c_t", original: "u/c_o" },
         });
         await prefetchImageUrls(["c"]);
         // Now fetch d + cached c
-        const spy2 = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({
-            d: { thumbnail: "u/d_t", original: "u/d_o", blobs: [] },
+        const spy2 = vi.spyOn(backend.images, "urls").mockResolvedValue({
+            d: { thumbnail: "u/d_t", original: "u/d_o" },
         });
         spy2.mockClear();
         const res = await prefetchImageUrls(["c", "d"]);
@@ -93,12 +87,12 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("gracefully handles missing url from API (returns null and not cached)", async () => {
-        const spy = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({});
+        const spy = vi.spyOn(backend.images, "urls").mockResolvedValue({});
         const url = await resolveImageUrl("missing");
         expect(url).toBeNull();
         // Second call should trigger another fetch since not cached
-        const spy2 = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({
-            missing: { thumbnail: "later-url", blobs: [], original: undefined },
+        const spy2 = vi.spyOn(backend.images, "urls").mockResolvedValue({
+            missing: { thumbnail: "later-url", original: undefined },
         });
         spy2.mockClear();
         const url2 = await resolveImageUrl("missing", { variant: "thumbnail" });
@@ -108,8 +102,8 @@ describe("imageUrls caching + resolution", () => {
     });
 
     it("resolveImageUrl falls back when only original present", async () => {
-        const spy = vi.spyOn(imageUpload, "getImageUrls").mockResolvedValue({
-            solo: { thumbnail: undefined, original: "orig-only", blobs: [] },
+        const spy = vi.spyOn(backend.images, "urls").mockResolvedValue({
+            solo: { thumbnail: undefined, original: "orig-only" },
         });
         const url = await resolveImageUrl("solo", { variant: "thumbnail" });
         expect(url).toBe("orig-only");

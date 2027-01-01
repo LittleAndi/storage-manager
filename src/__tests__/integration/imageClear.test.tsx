@@ -18,13 +18,7 @@ vi.mock("@/hooks/useEntityUpdate", () => ({
   useEntityUpdate: () => ({ mutate: mutateSpy, loading: false }),
 }));
 
-// Mock supabase client minimal surface
-vi.mock("@/supabaseClient", () => ({
-  supabase: {
-    from: () => ({ update: () => ({ eq: () => ({ error: null }) }) }),
-    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
-  },
-}));
+vi.mock("@/backend", () => ({ backend: {} }));
 
 // Simplify UI primitives (define inside factory to avoid hoist ordering issues)
 vi.mock("@/components/ui/alert-dialog", () => {

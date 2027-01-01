@@ -115,7 +115,8 @@ The application provides a unified image pipeline for Spaces and Boxes using an 
 
 ### Key Files
 
-- `src/lib/imageUpload.ts` – low-level API calls: `uploadImage`, `confirmImage`, `getImageUrls` (batch).
+- `src/backend/` – everything the app needs from a server, behind one interface (`types.ts`). Components and stores import only `@/backend`.
+- `src/backend/supabase/images.ts` – low-level API calls: `uploadImage`, `confirmImage`, `getImageUrls` (batch).
 - `src/lib/imageUrls.ts` – higher-level single-id + batch cache, in‑flight promise coalescing, prefetch helper.
 - `src/components/forms/ImageUploadField.tsx` – reusable upload/preview/clear UI component.
 - `src/hooks/useEntityUpdate.ts` – normalizes `image_id: null` to `undefined` in local state after clearing.

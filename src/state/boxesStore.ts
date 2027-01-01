@@ -1,9 +1,7 @@
 import { create } from "zustand";
-import { supabase } from "@/supabaseClient";
+import { backend } from "@/backend";
 import type { Box, NewBox } from "@/types/entities";
-import { dbBoxToAppBox, newBoxToDbBox } from "@/lib/mappers";
-import { confirmImages, deleteImages } from "@/lib/imageUpload";
-import { normalizeImageIds } from "@/lib/imageRefs";
+import { entityImageIds } from "@/lib/imageRefs";
 
 interface BoxesState {
     boxes: Box[];
@@ -26,15 +24,7 @@ export const useBoxesStore = create<BoxesState>((set, get) => ({
     fetchBoxes: async (spaceId) => {
         set({ loading: true, error: null });
         try {
-            const { data, error } = await supabase.from("boxes").select().eq(
-                "space_id",
-                spaceId,
-            );
-            if (error) {
-                set({ error: error.message, loading: false });
-                return;
-            }
-            const boxes: Box[] = (data || []).map(dbBoxToAppBox);
+            const boxes = await backend.boxes.list(spaceId);
             // Rehydrate any persisted image URLs (box specific)
             const savedRaw = localStorage.getItem("boxImageUrls");
             const saved: Record<string, string> = savedRaw
@@ -53,34 +43,19 @@ export const useBoxesStore = create<BoxesState>((set, get) => ({
     addBox: async (box) => {
         const raw = localStorage.getItem(`boxes_${box.space_id}`);
         const existingBoxes: Box[] = raw ? JSON.parse(raw) : [];
-        const now = new Date(Date.now()).toISOString();
-        const dbInsert = newBoxToDbBox(box, now);
-        const { data, error } = await supabase
-            .from("boxes")
-            .insert(dbInsert)
-            .select();
-        if (error || !data || !data[0]?.id) {
-            set({ error: error?.message || "Failed to create box" });
-            console.error(error?.message);
+        let newBox: Box;
+        try {
+            newBox = await backend.boxes.create(box);
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : String(e);
+            set({ error: message });
+            console.error(message);
             return null;
-        }
-        const newBox: Box = dbBoxToAppBox(data[0]);
-        // Ensure image_id is retained from form submission if mapper/DB returns null
-        if (
-            !newBox.image_id &&
-            (box as unknown as { image_id?: string }).image_id
-        ) {
-            newBox.image_id =
-                (box as unknown as { image_id?: string }).image_id;
         }
         const updated = [...existingBoxes, newBox];
         set({ boxes: updated });
         localStorage.setItem(`boxes_${box.space_id}`, JSON.stringify(updated));
-        void confirmImages(normalizeImageIds(box.image_ids, box.image_id), {
-            metadataKey: "box_id",
-            metadataValue: newBox.id,
-        });
-        return data[0].id;
+        return newBox.id;
     },
     updateBox: (box) =>
         set({
@@ -95,18 +70,15 @@ export const useBoxesStore = create<BoxesState>((set, get) => ({
         }),
     removeBox: async (id) => {
         const target = get().boxes.find((b) => b.id === id);
-        const imageIds = normalizeImageIds(target?.image_ids, target?.image_id);
-        const { error } = await supabase.from("boxes").delete().eq("id", id);
-        if (error) {
-            set({ error: error.message });
-            console.error(error.message);
+        try {
+            await backend.boxes.remove(id, entityImageIds(target));
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : String(e);
+            set({ error: message });
+            console.error(message);
             return;
         }
-        const updated = get().boxes.filter((b) => b.id !== id);
-        set({ boxes: updated });
-        if (imageIds.length) {
-            void deleteImages(imageIds);
-        }
+        set({ boxes: get().boxes.filter((b) => b.id !== id) });
     },
     setBoxImageUrl: (boxId, url) => {
         set((state) => {

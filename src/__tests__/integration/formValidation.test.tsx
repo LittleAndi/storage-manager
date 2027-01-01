@@ -18,12 +18,7 @@ vi.mock("@/hooks/useEntityUpdate", () => ({
   useEntityUpdate: () => ({ mutate: mutateSpy, loading: false }),
 }));
 
-vi.mock("@/supabaseClient", () => ({
-  supabase: {
-    from: () => ({ update: () => ({ eq: () => ({ error: null }) }) }),
-    auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }) },
-  },
-}));
+vi.mock("@/backend", () => ({ backend: {} }));
 
 vi.mock("@/components/ui/alert-dialog", () => {
   const W: React.FC<React.PropsWithChildren> = ({ children }) => <div>{children}</div>;

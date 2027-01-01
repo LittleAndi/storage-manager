@@ -10,7 +10,7 @@ import { MultiImageUploadField } from "@/components/forms/MultiImageUploadField"
 import { useEntityUpdate } from "@/hooks/useEntityUpdate";
 import type { Space } from "@/types/entities";
 import { toast } from "sonner";
-import { confirmImages } from "@/lib/imageUpload";
+import { backend, type SpaceChange } from "@/backend";
 import { normalizeImageIds } from "@/lib/imageRefs";
 
 interface EditSpaceModalProps {
@@ -30,7 +30,7 @@ const EditSpaceModal: React.FC<EditSpaceModalProps> = ({ open, onClose, space })
     },
   });
 
-  const { mutate, loading } = useEntityUpdate<SpaceFormValues>({
+  const { mutate, loading } = useEntityUpdate<SpaceChange>({
     kind: "space",
     entity: space,
     onSuccess: () => toast.success("Space updated"),
@@ -40,7 +40,7 @@ const EditSpaceModal: React.FC<EditSpaceModalProps> = ({ open, onClose, space })
 
   async function onSubmit(values: SpaceFormValues) {
     const image_ids = normalizeImageIds(values.image_ids);
-    await mutate({ ...values, image_id: image_ids[0] || null, image_ids } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    await mutate({ ...values, image_id: image_ids[0] || null, image_ids });
     onClose();
   }
 
@@ -81,10 +81,7 @@ const EditSpaceModal: React.FC<EditSpaceModalProps> = ({ open, onClose, space })
                   form.setValue("image_id", "", { shouldDirty: true, shouldTouch: true });
                 }}
                 onImagesUploaded={async (results) => {
-                  await confirmImages(results.map((result) => result.imageId), {
-                    metadataKey: "space_id",
-                    metadataValue: space.id,
-                  });
+                  await backend.images.keep(results.map((result) => result.imageId), { kind: "space", id: space.id });
                 }}
               />
             </FormItem>
