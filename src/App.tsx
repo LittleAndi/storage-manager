@@ -11,9 +11,12 @@ import AddItem from './pages/AddItem';
 import ItemDetail from './pages/ItemDetail';
 import Profile from './pages/Profile';
 import Auth from './pages/Auth';
+import DataDeletion from './pages/DataDeletion';
 import InviteCollaborators from './pages/InviteCollaborators';
 import BulkOperations from './pages/BulkOperations';
 
+import { backend } from '@/backend';
+import { forgetPage, pageInApp, rememberedPage } from '@/lib/returnTo';
 import { Toaster } from "@/components/ui/sonner";
 
 
@@ -37,11 +40,9 @@ function App() {
 
   React.useEffect(() => {
     if (user) {
-      const pending = window.localStorage.getItem('post_auth_redirect');
-      if (pending && pending !== location.pathname) {
-        window.localStorage.removeItem('post_auth_redirect');
-        navigate(pending, { replace: true });
-      }
+      const pending = rememberedPage();
+      forgetPage();
+      if (pending && pending !== location.pathname) navigate(pageInApp(pending), { replace: true });
     }
   }, [user, navigate, location.pathname]);
 
@@ -50,6 +51,7 @@ function App() {
       <Toaster />
       <Routes>
         <Route path="/auth/*" element={<Auth />} />
+        {backend.auth.account && <Route path="/data-deletion" element={<DataDeletion />} />}
         <Route
           path="/*"
           element={

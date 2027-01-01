@@ -13,6 +13,14 @@ dotnet run --project src/StorageManager.Api -- migrate   # create or update the 
 dotnet run --project src/StorageManager.Api              # http://localhost:5080
 ```
 
+The web app uses this API when it is started or built with `VITE_BACKEND=homelab`, from the top folder:
+
+```bash
+VITE_BACKEND=homelab npm run dev                         # http://localhost:5173
+```
+
+Signing in there needs client settings for Google or Facebook, see below.
+
 `appsettings.Local.json` in `src/StorageManager.Api/` is ignored by git. Put your own settings there.
 
 ## Tests
@@ -23,6 +31,15 @@ dotnet test
 
 The tests use the Postgres from `compose.yaml` and create a database of their own, which they remove
 afterwards. Set `TEST_DATABASE` to a connection string to use another server.
+
+The browser tests in `e2e/` run the web app and this API together. Stand-ins for Google and Facebook sit
+outside the API, so it has no test sign-in of its own:
+
+```bash
+VITE_BACKEND=homelab npm run build                       # in the top folder
+dotnet build -c Release                                  # in server/
+npm ci && npx playwright install chromium && npm test    # in e2e/
+```
 
 ## Settings
 

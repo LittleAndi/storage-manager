@@ -6,7 +6,12 @@ import { supabaseUserToUserProfile } from "./mappers";
 const OLD_TOKENS = ["oauth_provider_token", "oauth_provider_refresh_token"];
 
 export const auth: AuthBackend = {
-  signInHost: supabaseUrl,
+  signInNote: {
+    title: "Note on OAuth redirect",
+    text: `We use Supabase for auth (${supabaseUrl}). On the free plan, OAuth redirects show a Supabase domain. This is expected and safe.`,
+  },
+
+  providers: async () => ["google", "facebook"],
 
   async currentUser() {
     for (const key of OLD_TOKENS) window.localStorage.removeItem(key);

@@ -7,30 +7,21 @@ interface BoxesState {
     boxes: Box[];
     loading: boolean;
     error: string | null;
-    /** map of boxId -> resolved signed image URL */
-    imageUrls: Record<string, string>;
     fetchBoxes: (spaceId: string) => Promise<void>;
     addBox: (box: NewBox) => Promise<string | null>;
     updateBox: (box: Box) => void;
     removeBox: (id: string) => void;
-    setBoxImageUrl: (boxId: string, url: string) => void;
 }
 
 export const useBoxesStore = create<BoxesState>((set, get) => ({
     boxes: [],
     loading: false,
     error: null,
-    imageUrls: {},
     fetchBoxes: async (spaceId) => {
         set({ loading: true, error: null });
         try {
             const boxes = await backend.boxes.list(spaceId);
-            // Rehydrate any persisted image URLs (box specific)
-            const savedRaw = localStorage.getItem("boxImageUrls");
-            const saved: Record<string, string> = savedRaw
-                ? JSON.parse(savedRaw)
-                : {};
-            set({ boxes, loading: false, imageUrls: saved });
+            set({ boxes, loading: false });
             localStorage.setItem(
                 `boxes_${spaceId}`,
                 JSON.stringify(boxes),
@@ -79,22 +70,5 @@ export const useBoxesStore = create<BoxesState>((set, get) => ({
             return;
         }
         set({ boxes: get().boxes.filter((b) => b.id !== id) });
-    },
-    setBoxImageUrl: (boxId, url) => {
-        set((state) => {
-            const imageUrls = { ...(state.imageUrls || {}), [boxId]: url };
-            try {
-                localStorage.setItem("boxImageUrls", JSON.stringify(imageUrls));
-            } catch {
-                // ignore
-            }
-            // Also update in-memory box object if present (for immediate UI update if it stores temp field)
-            const boxes = state.boxes.map((b) =>
-                b.id === boxId
-                    ? { ...b /* maintain backward compat field if needed */ }
-                    : b
-            );
-            return { imageUrls, boxes } as Partial<BoxesState>;
-        });
     },
 }));

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { useSpacesStore } from "@/state/spacesStore";
 import { TrashIcon } from "@/components/ui/trash-icon";
 import { toast } from "sonner";
 import { resolveImageUrl, getCachedImageUrl } from "@/lib/imageUrls";
@@ -26,7 +25,6 @@ const SpaceCard: React.FC<SpaceCardProps> = ({
   onOpen, isShared, ownerName, owner, role, onDelete,
 }) => {
   const canDelete = (boxCount ?? 0) === 0;
-  const setSpaceImageUrl = useSpacesStore((s) => s.setSpaceImageUrl);
   const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [erroredThumb, setErroredThumb] = useState(false);
@@ -55,14 +53,13 @@ const SpaceCard: React.FC<SpaceCardProps> = ({
         const u = await resolveImageUrl(imageId);
         if (!cancelled && u) {
           setResolvedUrl(u);
-          try { setSpaceImageUrl(imageId, u); } catch { /* ignore */ }
         }
       } catch {
         if (!cancelled) setErroredThumb(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [visible, imageId, resolvedUrl, thumbnailUrl, setSpaceImageUrl]);
+  }, [visible, imageId, resolvedUrl, thumbnailUrl]);
 
   const finalUrl = thumbnailUrl || resolvedUrl;
 

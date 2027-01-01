@@ -15,13 +15,26 @@ export interface Backend {
 export type Provider = "google" | "facebook";
 
 export interface AuthBackend {
-  /** Another address that people see while they sign in, which the sign-in page explains. */
-  signInHost?: string;
+  /** Something that people should know before they sign in. */
+  signInNote?: { title: string; text: string };
+  /** The ones that can be used. */
+  providers(): Promise<Provider[]>;
   /** Null when nobody is signed in. */
   currentUser(): Promise<UserProfile | null>;
-  /** Leaves the app for the provider's page. */
-  signIn(provider: Provider): Promise<void>;
+  /** Leaves the app for the provider's page. May come back to the start page instead of returnTo. */
+  signIn(provider: Provider, returnTo: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Tells when a call was refused because nobody is signed in any more. */
+  onSessionEnded?(listener: () => void): void;
+  /** What people can change about their own account. */
+  account?: AccountBackend;
+}
+
+export interface AccountBackend {
+  linked(): Promise<Provider[]>;
+  /** Leaves the app for the provider's page, and comes back to the profile page. */
+  link(provider: Provider): Promise<void>;
+  remove(): Promise<void>;
 }
 
 /** A space in the list. Members don't include the owner. */

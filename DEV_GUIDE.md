@@ -115,7 +115,7 @@ The application provides a unified image pipeline for Spaces and Boxes using an 
 
 ### Key Files
 
-- `src/backend/` – everything the app needs from a server, behind one interface (`types.ts`). Components and stores import only `@/backend`.
+- `src/backend/` – everything the app needs from a server, behind one interface (`types.ts`). Components and stores import only `@/backend`. `VITE_BACKEND=homelab` builds the app for the API in `server/`, and otherwise it uses Supabase.
 - `src/backend/supabase/images.ts` – low-level API calls: `uploadImage`, `confirmImage`, `getImageUrls` (batch).
 - `src/lib/imageUrls.ts` – higher-level single-id + batch cache, in‑flight promise coalescing, prefetch helper.
 - `src/components/forms/ImageUploadField.tsx` – reusable upload/preview/clear UI component.

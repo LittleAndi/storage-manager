@@ -5,7 +5,7 @@ import { confirmImages, getImageUrls, uploadImage } from "./images";
 import { spaces } from "./spaces";
 
 /** Supabase for data and sign-in, and the Azure Functions in api/ for images. */
-export const supabaseBackend: Backend = {
+export const backend: Backend = {
   auth,
   spaces,
   boxes,

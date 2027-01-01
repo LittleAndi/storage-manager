@@ -9,6 +9,7 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { toast } from "sonner";
 import { backend } from "@/backend";
 import { useNavigate } from "react-router-dom";
+import { AccountSettings } from "@/components/AccountSettings";
 
 const Profile: React.FC = () => {
   const user = useAuthStore((state) => state.user);
@@ -65,6 +66,8 @@ const Profile: React.FC = () => {
           >
             Sign out
           </Button>
+
+          {backend.auth.account && <AccountSettings account={backend.auth.account} />}
 
           <AlertDialog open={logoutOpen} onOpenChange={setLogoutOpen}>
             <AlertDialogContent>
