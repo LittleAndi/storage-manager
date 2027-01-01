@@ -79,6 +79,32 @@ AFTER INSERT ON spaces
 FOR EACH ROW
 EXECUTE FUNCTION set_space_owner_full_name();
 
+-- Only the current owner may change owner_id. Editors can update a space, so without
+-- this they could make themselves owner. Changes without a signed-in user (SQL editor,
+-- service role) are still allowed.
+CREATE OR REPLACE FUNCTION public.prevent_space_owner_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF NEW.owner_id IS DISTINCT FROM OLD.owner_id
+     AND auth.uid() IS NOT NULL
+     AND auth.uid() IS DISTINCT FROM OLD.owner_id THEN
+    RAISE EXCEPTION 'Only the owner can transfer a space'
+      USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_space_owner_change ON public.spaces;
+
+CREATE TRIGGER trg_prevent_space_owner_change
+BEFORE UPDATE ON public.spaces
+FOR EACH ROW
+EXECUTE FUNCTION public.prevent_space_owner_change();
+
 -- Space members
 CREATE OR REPLACE FUNCTION public.add_space_member(
     p_user_email text, 
@@ -247,7 +273,7 @@ WITH CHECK ((owner_id = auth.uid()));
 
 
 -- Viewers (any member) can only read
-DROP POLICY IF EXISTS "viewers_can_select" on public.spaces
+DROP POLICY IF EXISTS "viewers_can_select" on public.spaces;
 
 CREATE POLICY "viewers_can_select"
 ON public.spaces
@@ -297,9 +323,8 @@ WITH CHECK (public.is_space_owner_or_admin(space_id));
 -- Other users (members) of a space can read its membership rows
 CREATE POLICY "members_others_select"
 ON public.space_members
-FOR ALL TO authenticated
-USING (public.is_space_viewer(space_id))
-WITH CHECK (public.is_space_viewer(space_id));
+FOR SELECT TO authenticated
+USING (public.is_space_viewer(space_id));
 
 CREATE INDEX IF NOT EXISTS idx_space_members_user_space
     ON public.space_members(user_id, space_id, role);
