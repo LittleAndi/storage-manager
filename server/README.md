@@ -8,8 +8,9 @@ moves to the home lab. The live app does not use it yet. The plan is in the "Hom
 Needs the .NET 10 SDK and Docker, and a shell in `server/`.
 
 ```bash
-docker compose up -d                          # Postgres 17 on port 5433
-dotnet run --project src/StorageManager.Api   # http://localhost:5080
+docker compose up -d                                     # Postgres 17 on port 5433
+dotnet run --project src/StorageManager.Api -- migrate   # create or update the tables
+dotnet run --project src/StorageManager.Api              # http://localhost:5080
 ```
 
 `appsettings.Local.json` in `src/StorageManager.Api/` is ignored by git. Put your own settings there.
@@ -30,9 +31,20 @@ afterwards. Set `TEST_DATABASE` to a connection string to use another server.
 | `App__PublicUrl` | The address people open. Sign-in return addresses are built from it. |
 | `App__KeysPath` | Folder for the keys that encrypt the session cookie. Must survive a deploy. |
 | `App__ImagesPath` | Folder for images |
-| `ConnectionStrings__App` | Database connection for the running API |
+| `ConnectionStrings__App` | Database connection for the running API. `migrate` creates this login. |
+| `ConnectionStrings__Migrations` | Connection as the owner of the database, only for `migrate` |
 
 `/healthz` answers when the API runs, and `/readyz` when it also reaches the database.
+
+## Database
+
+SQL files in `src/StorageManager.Api/Data/Migrations/` run in name order, each once. Never change a
+file that has been used; add a new one.
+
+Access rules are checked twice: by the API, and by row level security in Postgres. The API's login
+owns nothing and sets `app.user_id` in every transaction (`Database.AsUser`). Without it no rows are
+visible. What the rules don't allow directly, such as sharing a space, is done by functions in the
+`app` schema that check the caller themselves.
 
 ## Security
 

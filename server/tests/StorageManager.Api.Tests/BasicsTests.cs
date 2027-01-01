@@ -5,14 +5,12 @@ namespace StorageManager.Api.Tests;
 
 public class BasicsTests(ApiFixture api)
 {
-    private static CancellationToken Stop => TestContext.Current.CancellationToken;
-
     [Theory]
     [InlineData("/healthz")]
     [InlineData("/readyz")]
     public async Task Health_checks_need_no_sign_in(string path)
     {
-        var response = await api.Browser().GetAsync(path, Stop);
+        var response = await api.Browser().GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -21,14 +19,14 @@ public class BasicsTests(ApiFixture api)
     {
         await using var broken = api.WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:App", "Host=localhost;Port=1;Username=x;Password=x"));
-        var response = await broken.CreateClient().GetAsync("/readyz", Stop);
+        var response = await broken.CreateClient().GetAsync("/readyz");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     [Fact]
     public async Task Everything_else_requires_sign_in()
     {
-        var response = await api.Browser().GetAsync("/api/anything", Stop);
+        var response = await api.Browser().GetAsync("/api/anything");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
@@ -43,7 +41,7 @@ public class BasicsTests(ApiFixture api)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/anything");
         request.Headers.Add(header, value);
-        var response = await api.Browser().SendAsync(request, Stop);
+        var response = await api.Browser().SendAsync(request);
         Assert.Equal(expected, response.StatusCode);
     }
 }

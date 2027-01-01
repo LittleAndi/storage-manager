@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using StorageManager.Api.Data;
 using StorageManager.Api.Tests;
 
 [assembly: AssemblyFixture(typeof(ApiFixture))]
@@ -25,9 +27,18 @@ public class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public string OwnerConnection =>
         new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString;
 
-    public virtual string AppConnection => OwnerConnection;
+    /// <summary>The API's own connection, limited by the access rules.</summary>
+    public string AppConnection => new NpgsqlConnectionStringBuilder(OwnerConnection)
+    {
+        Username = "storage_manager_test",
+        Password = "test"
+    }.ConnectionString;
 
-    public async ValueTask InitializeAsync() => await OnServer($"create database {name}");
+    public async ValueTask InitializeAsync()
+    {
+        await OnServer($"create database {name}");
+        await Migrator.RunAsync(OwnerConnection, AppConnection, NullLogger.Instance);
+    }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

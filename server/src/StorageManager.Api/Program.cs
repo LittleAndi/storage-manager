@@ -4,9 +4,18 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using StorageManager.Api;
 using StorageManager.Api.Auth;
+using StorageManager.Api.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true);
+
+if (args is ["migrate", ..])
+{
+    using var logs = LoggerFactory.Create(l => l.AddConfiguration(builder.Configuration.GetSection("Logging")).AddConsole());
+    await Migrator.RunAsync(Connection("Migrations"), Connection("App"), logs.CreateLogger("Migrator"));
+    return 0;
+}
+
 builder.WebHost.ConfigureKestrel(kestrel => kestrel.AddServerHeader = false);
 
 builder.Services.AddOptions<AppOptions>()
@@ -20,8 +29,8 @@ builder.Services.ConfigureHttpJsonOptions(json =>
     json.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.SnakeCaseLower);
 builder.Services.AddProblemDetails();
 
-builder.Services.AddNpgsqlDataSource(builder.Configuration.GetConnectionString("App")
-    ?? throw new InvalidOperationException("ConnectionStrings:App is required"));
+builder.Services.AddNpgsqlDataSource(Connection("App"));
+builder.Services.AddSingleton<Database>();
 
 builder.Services.AddDataProtection().SetApplicationName("storage-manager");
 builder.Services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
@@ -61,5 +70,8 @@ app.MapGet("/readyz", async (NpgsqlDataSource db, ILogger<Program> log, Cancella
 
 await app.RunAsync();
 return 0;
+
+string Connection(string name) => builder.Configuration.GetConnectionString(name)
+    ?? throw new InvalidOperationException($"ConnectionStrings:{name} is required");
 
 public partial class Program;
