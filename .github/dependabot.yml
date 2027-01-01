@@ -72,6 +72,9 @@ updates:
       # can't read the files of the old one.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Stay on nginx's stable versions, which have an even minor number. 1.31 is its mainline.
+      - dependency-name: "nginx/nginx-unprivileged"
+        versions: ["1.31.x"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
