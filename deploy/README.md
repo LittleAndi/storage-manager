@@ -4,7 +4,7 @@ The app runs in the MicroK8s cluster in [homelab](https://github.com/LittleAndi/
 deployed by Flux ([ADR-0018](https://github.com/LittleAndi/homelab/blob/main/adr/adr-0018-flux-gitops-oci.md),
 [ADR-0019](https://github.com/LittleAndi/homelab/blob/main/adr/adr-0019-public-apps-cloudflare-tunnel.md)).
 On a merge to `main`, `.github/workflows/images.yml` tests and publishes the images and a signed copy
-of `k8s/`. Flux checks the signature and updates the app. Until the switch, Azure still serves the live app.
+of `k8s/`. Flux checks the signature and updates the app.
 
 There are two environments, each with its own database, images, secrets and tunnel:
 
@@ -61,28 +61,10 @@ kubectl -n storage-manager-test create job --from=cronjob/backup backup-manual
 kubectl -n storage-manager-test logs -f job/backup-manual
 ```
 
-## Copy from Supabase and Azure
+## Keep the same sign-in apps
 
-`import.sh` copies users, spaces, boxes, items, members and images, with the same ids, so that printed
-labels keep working. It only reads from Supabase and Azure, and can be run as many times as needed.
-The app is stopped meanwhile.
-
-You need the host and user of the session pooler in Supabase (Connect) with the database password, and a
-SAS URL for the container with images in Azure, with only Read and List.
-
-```bash
-flux -n storage-manager-test suspend kustomization storage-manager-test
-NAMESPACE=storage-manager-test ./import.sh              # the first time, when the database is empty
-NAMESPACE=storage-manager-test ./import.sh --replace    # later: deletes everything in the home lab database first
-flux -n storage-manager-test resume kustomization storage-manager-test
-```
-
-It ends with the number of rows on each side and an explanation of each difference. If it fails, the
-database is unchanged. Images that were already copied are skipped, so run it once well before the switch.
-
-- Facebook gives each Facebook app its own user ids, so keep the same Facebook app. Otherwise people who
-  sign in with Facebook get a new, empty account.
-- Images are converted again, which also removes the place where a photo was taken.
+Facebook gives each Facebook app its own user ids, so keep the same Facebook app. Otherwise people who sign
+in with Facebook get a new, empty account.
 
 ## Monitoring
 

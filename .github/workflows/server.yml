@@ -1,6 +1,6 @@
 name: Server
 
-# Builds and tests the home lab API in server/. It is not deployed from here.
+# Builds and tests the API in server/. It is deployed by images.yml.
 on:
   push:
     branches: [main]

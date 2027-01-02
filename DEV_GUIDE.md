@@ -2,7 +2,7 @@
 
 ## Table of Contents
 
-1. [Supabase Integration](#supabase-integration)
+1. [Backend](#1-backend)
 2. [React + TypeScript + Vite](#react--typescript--vite)
 3. [ESLint Configuration](#eslint-configuration)
 4. [Image Handling Architecture](#image-handling-architecture)
@@ -10,26 +10,10 @@
 
 ---
 
-## 1. Supabase Integration
+## 1. Backend
 
-This project uses [Supabase](https://supabase.com/) for authentication and backend services.
-
-**Key points:**
-
-- Social login (Google, Facebook, etc.) is handled via Supabase Auth.
-- Environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are required in `.env`.
-- See [Supabase docs](https://supabase.com/docs) for setup and configuration.
-- You can manage users, roles, and permissions in the Supabase dashboard.
-- For local development, ensure your `.env` file contains valid Supabase credentials.
-
-**Example `.env`:**
-
-```env
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-```
-
-To add more backend features (database, storage, etc.), use Supabase client APIs in your React app.
+The API in `server/` handles sign-in with Google and Facebook, the database and the images. How to start it,
+its settings and its tests are in [server/README.md](server/README.md).
 
 ---
 
@@ -37,29 +21,19 @@ To add more backend features (database, storage, etc.), use Supabase client APIs
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-### Local development with Azure Functions
+### Local development
 
-The app uses Azure Functions (`api/`) for image handling. During local development, Vite proxies `/api/*` to the Azure Functions runtime on port 7071. The API needs the .NET 10 SDK and Azure Functions Core Tools v4. Start both in separate terminals:
+Vite sends `/api/*` to the API on port 5080. Start both, in separate terminals:
 
 ```bash
-# Terminal 1: Azure Functions
-cd api && func start
+# Terminal 1, in server/
+docker compose up -d
+dotnet run --project src/StorageManager.Api -- migrate
+dotnet run --project src/StorageManager.Api
 
-# Terminal 2: Vite dev server
+# Terminal 2, in the top folder
 npm run dev
 ```
-
-Alternatively, use the [Azure Static Web Apps CLI](https://azure.github.io/static-web-apps-cli/) which starts both together:
-
-```bash
-swa start
-```
-
-The API needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `api/local.settings.json`, see "API settings" in the README.
-
-Without the Functions runtime running, image uploads and image URL resolution will fail silently and cards will show placeholder icons.
-
-The API for the home lab version lives in `server/` and is started on its own, see [server/README.md](server/README.md). The live app does not use it yet.
 
 Currently, two official plugins are available:
 
@@ -108,15 +82,14 @@ The application provides a unified image pipeline for Spaces and Boxes using an 
 
 ### Flow Summary
 
-1. User selects file -> `uploadImage` sends `POST /api/images/{uuid}` (multipart) -> returns `{ image_id, preview_url? }`.
-2. If the parent entity (space/box) already exists, `uploadAndMaybeConfirm` immediately calls `confirmImage` with metadata (`space_id` or `box_id`). Otherwise confirmation is deferred until creation.
-3. Display components call `resolveImageUrl(imageId)` which internally batches through `getImageUrls` and caches results.
+1. User selects file -> `backend.images.upload` sends `POST /api/images` (multipart) -> returns the id and the address of the thumbnail.
+2. The image belongs to the space or box from the moment that is saved with the id in `image_ids`. Uploads that are never saved are removed by the API.
+3. Display components call `resolveImageUrl(imageId)` which gets the addresses through `backend.images.urls` and caches them.
 4. Lazy loading is driven by `IntersectionObserver` in `BoxCard` and `SpaceCard` to avoid upfront resolution of offscreen images.
 
 ### Key Files
 
-- `src/backend/` – everything the app needs from a server, behind one interface (`types.ts`). Components and stores import only `@/backend`. `VITE_BACKEND=homelab` builds the app for the API in `server/`, and otherwise it uses Supabase.
-- `src/backend/supabase/images.ts` – low-level API calls: `uploadImage`, `confirmImage`, `getImageUrls` (batch).
+- `src/backend/` – everything the app needs from a server, behind one interface (`types.ts`). Components and stores import only `@/backend`. The calls to the API are in `src/backend/homelab/`.
 - `src/lib/imageUrls.ts` – higher-level single-id + batch cache, in‑flight promise coalescing, prefetch helper.
 - `src/components/forms/ImageUploadField.tsx` – reusable upload/preview/clear UI component.
 - `src/hooks/useEntityUpdate.ts` – normalizes `image_id: null` to `undefined` in local state after clearing.
@@ -137,7 +110,6 @@ Setting the form field to empty triggers a patch with `image_id: null`. The hook
 
 - Batch resolver returning `null` -> id omitted from final map.
 - Upload failure -> user sees inline error; no state mutation occurs.
-- Confirm failure is non-blocking for creation (logged / toast).
 
 ---
 
@@ -145,8 +117,8 @@ Setting the form field to empty triggers a patch with `image_id: null`. The hook
 
 Image logic is tested at multiple layers:
 
-- Unit: `imageUpload.test.ts` & `imageUrls.test.ts` validate API wrapper behavior, caching, dedupe, and error fallbacks.
-- Integration: `imageFlow.test.ts` simulates combined upload + confirm + batch URL mapping.
+- Unit: `homelabBackend.test.ts` & `imageUrls.test.ts` validate the calls to the API, caching, dedupe, and error fallbacks.
+- Browser: `e2e/` tests uploads and access to images against the real API.
 - Integration: `imageClear.test.tsx` ensures nulling an image propagates correctly.
 
 When extending the image system (e.g., adding drag & drop or alt text editing), prefer adding a new focused test file alongside existing ones.

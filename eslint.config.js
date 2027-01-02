@@ -25,7 +25,7 @@ export default tseslint.config([
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/backend/**', 'src/__tests__/backend/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: ['@supabase/*', '**/backend/*'] }],
+      'no-restricted-imports': ['error', { patterns: ['**/backend/*'] }],
     },
   },
 ])

@@ -17,11 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The tables in Supabase, for the test of the import -->
-    <EmbeddedResource Include="../../../db/init.sql" LogicalName="supabase.sql" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
