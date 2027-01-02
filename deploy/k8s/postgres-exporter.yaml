@@ -1,0 +1,83 @@
+# Statistics from the database for Prometheus and Grafana in the home lab, see "Monitoring" in
+# deploy/README.md. In a pod of its own, so that the database doesn't restart or stop with it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-exporter
+spec:
+  replicas: 1
+  # Each start sets a new password, so two can't run at the same time
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postgres-exporter
+  template:
+    metadata:
+      labels:
+        app: postgres-exporter
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Creates a login that can only read statistics, with a new password at every start
+        - name: login
+          image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+          command: [bash, /config/login.sh]
+          env:
+            - { name: PGHOST, value: postgres }
+            - { name: PGUSER, value: postgres }
+            - { name: PGDATABASE, value: storage_manager }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: database, key: owner-password } }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 64Mi }
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: password, mountPath: /password }
+      containers:
+        - name: postgres-exporter
+          image: prometheuscommunity/postgres-exporter:v0.21.1@sha256:3b8e05a84282cd1199ad2fb6c66f362738bf4c68c1547d8f4226a34a7dd6d8d7
+          args:
+            - --datasource.uri=postgres:5432/storage_manager?sslmode=disable
+            - --datasource.pass-file=/password/password
+            - --extend.query-path=/config/queries.yaml
+            - --collector.stat_checkpointer
+            - --collector.stat_statements
+            - --collector.stat_statements.include_query
+            - --collector.stat_statements.limit=50
+            - --collector.stat_statements.exclude_users=monitoring
+          env:
+            - { name: DATA_SOURCE_USER, value: monitoring }
+          ports:
+            - name: metrics
+              containerPort: 9187
+          readinessProbe:
+            httpGet: { path: /, port: metrics }
+          livenessProbe:
+            httpGet: { path: /, port: metrics }
+            periodSeconds: 30
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 64Mi }
+          securityContext: *restricted
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: password, mountPath: /password, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: postgres-exporter }
+        - name: password
+          emptyDir: { medium: Memory, sizeLimit: 1Mi }

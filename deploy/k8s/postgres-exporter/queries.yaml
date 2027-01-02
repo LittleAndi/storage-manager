@@ -1,0 +1,14 @@
+# Postgres sorts text with the operating system's rules. When a new image changes them, indexes on
+# text can be wrong until they are rebuilt, see "Monitoring" in deploy/README.md.
+storage_manager_collation:
+  query: >-
+    select datname,
+    (datcollversion is distinct from pg_database_collation_actual_version(oid))::int as mismatch
+    from pg_database where datname = current_database()
+  metrics:
+    - datname:
+        usage: LABEL
+        description: Database
+    - mismatch:
+        usage: GAUGE
+        description: 1 if text is sorted by another version than the indexes were built with

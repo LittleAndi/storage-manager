@@ -53,6 +53,7 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: storage-manager } }
         - podSelector: { matchLabels: { app: backup } }
+        - podSelector: { matchLabels: { app: postgres-exporter } }
       ports:
         - port: 5432
 ---
@@ -65,6 +66,33 @@ spec:
     matchLabels:
       app: backup
   policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app: postgres } }
+      ports:
+        - port: 5432
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+---
+# Only Prometheus reads the statistics
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-exporter
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres-exporter
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: prometheus } }
+      ports:
+        - port: metrics
   egress:
     - to:
         - podSelector: { matchLabels: { app: postgres } }

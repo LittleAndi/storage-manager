@@ -6,6 +6,7 @@ kind: Kustomization
 resources:
   - volumes.yaml
   - postgres.yaml
+  - postgres-exporter.yaml
   - app.yaml
   - backup.yaml
   - cloudflared.yaml
@@ -13,6 +14,8 @@ resources:
 configMapGenerator:
   - name: backup-script
     files: [backup.sh]
+  - name: postgres-exporter
+    files: [postgres-exporter/login.sh, postgres-exporter/queries.yaml]
 images:
   - name: ghcr.io/littleandi/storage-manager-api
     newTag: main
