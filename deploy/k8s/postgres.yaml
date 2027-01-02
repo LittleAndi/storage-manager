@@ -35,6 +35,12 @@ spec:
       containers:
         - name: postgres
           image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+          args:
+            # Counts which queries take time. track_utility is off because commands such as
+            # "alter role ... password" would be kept with the password in them.
+            - -cshared_preload_libraries=pg_stat_statements
+            - -cpg_stat_statements.max=1000
+            - -cpg_stat_statements.track_utility=off
           env:
             - name: POSTGRES_DB
               value: storage_manager

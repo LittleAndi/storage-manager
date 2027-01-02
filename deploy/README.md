@@ -29,6 +29,7 @@ the test address.
 | `postgres` | The database | Volume `postgres`, on the SSD of one node |
 | `backup` | Copies the database at 00:15 UTC, keeps 14 days | Volume `backups` (ZFS) |
 | `cloudflared` | Makes the app public through Cloudflare Tunnel | |
+| `postgres-exporter` | Gives Prometheus statistics about the database | |
 
 A deploy never deletes a volume. This repo is public, so the address, client IDs, passwords and the
 tunnel token are only in Secrets in the cluster.
@@ -82,6 +83,22 @@ database is unchanged. Images that were already copied are skipped, so run it on
 - Facebook gives each Facebook app its own user ids, so keep the same Facebook app. Otherwise people who
   sign in with Facebook get a new, empty account.
 - Images are converted again, which also removes the place where a photo was taken.
+
+## Monitoring
+
+Prometheus in the home lab reads `postgres-exporter`, and Grafana shows it under the dashboards
+"Postgres Overview" and "Postgres queries and tables". Alerts are in homelab
+(`clusters/homelab/infra/storage-manager-alerts.yaml`). The exporter makes its own login, `monitoring`,
+which can read statistics but no data. There is no password to keep.
+
+**`DatabaseCollationMismatch`** means that a new Postgres image sorts text by newer rules than the
+indexes were built with, so searches and unique text can go wrong. Rebuild them, with the app stopped
+or at a quiet time:
+
+```bash
+kubectl -n storage-manager-test exec postgres-0 -- psql -U postgres -d storage_manager \
+  -c 'reindex database storage_manager' -c 'alter database storage_manager refresh collation version'
+```
 
 ## Restore the database
 

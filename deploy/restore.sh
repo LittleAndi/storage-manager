@@ -33,12 +33,13 @@ fi
 # Checked before the app is stopped
 run "[\"pg_restore\", \"--list\", \"--file=/dev/null\", \"/backups/$file\"]"
 
-kube scale deploy/storage-manager --replicas=0
-kube wait --for=delete pod -l app=storage-manager --timeout=120s
+# The database can't be replaced while something is connected to it
+kube scale deploy/storage-manager deploy/postgres-exporter --replicas=0
+kube wait --for=delete pod -l 'app in (storage-manager, postgres-exporter)' --timeout=120s
 run "[\"pg_restore\", \"--dbname=postgres\", \"--clean\", \"--if-exists\", \"--create\", \"--exit-on-error\", \"/backups/$file\"]" || {
   echo "The restore failed. The app is still stopped." >&2
   exit 1
 }
-kube scale deploy/storage-manager --replicas=1
+kube scale deploy/storage-manager deploy/postgres-exporter --replicas=1
 kube rollout status deploy/storage-manager --timeout=300s
 echo "Restored $file"

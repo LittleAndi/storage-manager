@@ -38,6 +38,7 @@ kubectl apply -k . 2>&1 | tee /tmp/apply.log
 if grep -qi warning /tmp/apply.log; then fail "the files give warnings"; fi
 kube rollout status statefulset/postgres --timeout=240s
 kube rollout status deploy/storage-manager --timeout=240s
+kube rollout status deploy/postgres-exporter --timeout=120s
 
 sql() { kube exec postgres-0 -- psql -U postgres -d storage_manager -tAc "$1"; }
 
@@ -72,6 +73,34 @@ if as other "${app[@]}"; then fail "any pod can reach the app"; fi
 if as other "${database[@]}"; then fail "any pod can reach the database"; fi
 if as cloudflared "${database[@]}"; then fail "the tunnel can reach the database"; fi
 
+echo "Only Prometheus reads the statistics, and they hold no passwords"
+# Runs as a pod with the same labels as Prometheus in the home lab
+metrics() {
+  local result=0 url
+  url="http://$(kube get pod -l app=postgres-exporter -o jsonpath='{.items[0].status.podIP}'):9187/metrics"
+  kubectl -n monitoring run prometheus --image=storage-manager-web:test --restart=Never \
+    --labels="app.kubernetes.io/name=$1" --command -- wget -qO- -T 10 "$url" > /dev/null
+  kubectl -n monitoring wait --for=jsonpath='{.status.phase}'=Succeeded pod/prometheus \
+    --timeout=40s > /dev/null 2>&1 || result=1
+  kubectl -n monitoring logs prometheus
+  kubectl -n monitoring delete pod prometheus --now > /dev/null
+  return $result
+}
+kubectl create namespace monitoring
+# The service account of a new namespace takes a moment
+for _ in $(seq 30); do kubectl -n monitoring get serviceaccount default > /dev/null 2>&1 && break; sleep 1; done
+check_metrics() {
+  metrics prometheus > /tmp/metrics || fail "Prometheus can't read the statistics"
+  for line in "pg_up 1" "storage_manager_collation_mismatch{.*} 0" \
+    "pg_stat_statements_query_id{.*} 1" 'pg_scrape_collector_success{collector="stat_statements"} 1'; do
+    grep -q "^$line" /tmp/metrics || { grep "^pg_up\|collector_success\|collation" /tmp/metrics; fail "missing: $line"; }
+  done
+  if grep '^pg_stat_statements_query_id' /tmp/metrics | grep -i "password"; then fail "a query shows a password"; fi
+  if grep '^pg_scrape_collector_success.* 0$' /tmp/metrics; then fail "a collector doesn't work"; fi
+}
+check_metrics
+if metrics other > /dev/null; then fail "any pod can read the statistics"; fi
+
 echo "A copy of the database can be restored"
 sql "create table restore_test as select 'before' as value" > /dev/null
 kube create job backup-test --from=cronjob/backup > /dev/null
@@ -86,6 +115,8 @@ sql "update restore_test set value = 'after'" > /dev/null
 [ "$(sql "select value from restore_test")" = before ] || fail "the old data didn't come back"
 [ "$(sql "$policies")" = "$before" ] || fail "the access rules didn't come back"
 as cloudflared "${app[@]}" > /dev/null || fail "the app doesn't work after the restore"
+kube rollout status deploy/postgres-exporter --timeout=120s
+check_metrics
 
 echo "The copy from Supabase starts, and stops without changes when Supabase can't be reached"
 if printf '%s\n' supabase.invalid postgres.test 'p"w;d' 'https://azure.invalid/images?sig=x' | ../import.sh --replace > /tmp/import.log 2>&1; then
