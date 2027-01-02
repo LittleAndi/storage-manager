@@ -30,7 +30,7 @@ const CreateSpace: React.FC = () => {
   const addSpace = useSpacesStore(state => state.addSpace);
   const [imageUploading, setImageUploading] = React.useState(false);
   const onSubmit = async (data: SpaceFormValues) => {
-    // Save to local state and Supabase
+    // Save to local state and the server
     const owner_id = useAuthStore.getState().user!.id;
     const image_ids = normalizeImageIds(data.image_ids, data.image_id);
     const newSpace: NewSpace = {

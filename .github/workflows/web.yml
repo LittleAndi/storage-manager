@@ -1,7 +1,6 @@
-name: Home lab web app
+name: Web app
 
-# Builds the web app for the API in server/ and tests the two together in a browser.
-# The live app is built and deployed by the Azure workflow.
+# Checks and builds the web app, and tests it together with the API in a browser.
 on:
   push:
     branches: [main]
@@ -13,7 +12,8 @@ on:
       - "index.html"
       - "package*.json"
       - "tsconfig*.json"
-      - "vite.config.ts"
+      - "vite*.config.ts"
+      - "eslint.config.js"
       - ".github/workflows/web.yml"
   pull_request:
     paths: *paths
@@ -49,13 +49,11 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - run: npm ci
+      - run: npm run lint
+      - name: Unit tests
+        run: npm test
       - name: Build the web app
         run: npm run build
-        env:
-          VITE_BACKEND: homelab
-          VITE_SUPABASE_URL: https://supabase.invalid
-      - name: Check that nothing of Supabase is in it
-        run: "! grep -ril supabase dist"
       - name: Build the API
         working-directory: server
         run: |

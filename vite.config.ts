@@ -1,31 +1,22 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
-  // VITE_BACKEND=homelab builds the app for the API in server/. Otherwise it uses Supabase.
-  const homelab = loadEnv(mode, import.meta.dirname).VITE_BACKEND === "homelab";
-  return {
+export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      // The local API in server/, or the local Azure Functions runtime:
-      // cd api && func start  (or use: swa start)
+      // The local API, see server/README.md
       "/api": {
-        target: homelab ? "http://localhost:5080" : "http://localhost:7071",
+        target: "http://localhost:5080",
         changeOrigin: true,
       },
     },
   },
   resolve: {
     alias: {
-      // Only the chosen one ends up in the build
-      "@/backend/selected": path.resolve(
-        import.meta.dirname,
-        homelab ? "./src/backend/homelab" : "./src/backend/supabase",
-      ),
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
@@ -53,12 +44,11 @@ export default defineConfig(({ mode }) => {
             },
             {
               name: "data",
-              test: /[\\/]node_modules[\\/](@supabase[\\/]supabase-js|zustand)[\\/]/,
+              test: /[\\/]node_modules[\\/]zustand[\\/]/,
             },
           ],
         },
       },
     },
   },
-};
 });

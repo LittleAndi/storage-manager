@@ -36,16 +36,6 @@ updates:
       interval: "weekly"
 
   - package-ecosystem: "nuget"
-    directory: "/api"
-    schedule:
-      interval: "weekly"
-    groups:
-      nuget-minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "nuget"
     directory: "/server"
     schedule:
       interval: "weekly"

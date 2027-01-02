@@ -35,7 +35,7 @@ function startPrograms() {
   return [
     spawn("dotnet", [dll], { ...api, env }),
     spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", "5173", "--strictPort"],
-      { cwd: root, stdio: "inherit", env: { ...process.env, VITE_BACKEND: "homelab" } }),
+      { cwd: root, stdio: "inherit", env: process.env }),
   ];
 }
 

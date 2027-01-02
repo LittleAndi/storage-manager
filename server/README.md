@@ -1,7 +1,7 @@
-# Home lab API
+# API
 
-ASP.NET Core API that replaces Supabase and the Azure Functions in `api/` when Storage Manager
-moves to the home lab. The live app does not use it yet. The plan is in the "Home lab" milestones.
+ASP.NET Core API with sign-in, the database and the images. How it runs in the home lab is in
+[deploy/README.md](../deploy/README.md).
 
 ## Run it locally
 
@@ -13,10 +13,10 @@ dotnet run --project src/StorageManager.Api -- migrate   # create or update the 
 dotnet run --project src/StorageManager.Api              # http://localhost:5080
 ```
 
-The web app uses this API when it is started or built with `VITE_BACKEND=homelab`, from the top folder:
+The web app uses this API. Start it from the top folder:
 
 ```bash
-VITE_BACKEND=homelab npm run dev                         # http://localhost:5173
+npm run dev                                              # http://localhost:5173
 ```
 
 Signing in there needs client settings for Google or Facebook, see below.
@@ -36,7 +36,7 @@ The browser tests in `e2e/` run the web app and this API together. Stand-ins for
 outside the API, so it has no test sign-in of its own:
 
 ```bash
-VITE_BACKEND=homelab npm run build                       # in the top folder
+npm run build                                            # in the top folder
 dotnet build -c Release                                  # in server/
 npm ci && npx playwright install chromium && npm test    # in e2e/
 ```

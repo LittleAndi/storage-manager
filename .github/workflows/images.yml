@@ -8,7 +8,6 @@ name: Images
 # are part of the security. Actions are locked to a commit, so that a moved tag can't run new code
 # with the right to sign. Dependabot updates them.
 #
-# The live app is built and deployed by the Azure workflow.
 on:
   push:
     branches: [main]
