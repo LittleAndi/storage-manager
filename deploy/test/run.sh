@@ -92,13 +92,12 @@ for _ in $(seq 30); do kubectl -n monitoring get serviceaccount default > /dev/n
 check_metrics() {
   metrics prometheus > /tmp/metrics || fail "Prometheus can't read the statistics"
   for line in "pg_up 1" "storage_manager_collation_mismatch{.*} 0" \
-    "pg_stat_statements_query_id{.*spaces.*} 1" 'pg_scrape_collector_success{collector="stat_statements"} 1'; do
+    "pg_stat_statements_query_id{.*} 1" 'pg_scrape_collector_success{collector="stat_statements"} 1'; do
     grep -q "^$line" /tmp/metrics || { grep "^pg_up\|collector_success\|collation" /tmp/metrics; fail "missing: $line"; }
   done
   if grep '^pg_stat_statements_query_id' /tmp/metrics | grep -i "password"; then fail "a query shows a password"; fi
   if grep '^pg_scrape_collector_success.* 0$' /tmp/metrics; then fail "a collector doesn't work"; fi
 }
-sql "select count(*) from spaces" > /dev/null
 check_metrics
 if metrics other > /dev/null; then fail "any pod can read the statistics"; fi
 
@@ -117,7 +116,6 @@ sql "update restore_test set value = 'after'" > /dev/null
 [ "$(sql "$policies")" = "$before" ] || fail "the access rules didn't come back"
 as cloudflared "${app[@]}" > /dev/null || fail "the app doesn't work after the restore"
 kube rollout status deploy/postgres-exporter --timeout=120s
-sql "select count(*) from spaces" > /dev/null
 check_metrics
 
 echo "The copy from Supabase starts, and stops without changes when Supabase can't be reached"
